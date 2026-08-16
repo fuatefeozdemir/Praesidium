@@ -1,5 +1,8 @@
 #include "../../include/Systems/PlayerSystem.h"
 
+#include <algorithm>
+#include <cstdlib>
+
 #include "raylib.h"
 
 #include "../../include/Data/EntityData/ActionData.h"
@@ -13,6 +16,24 @@ namespace {
 
     constexpr int TICKS_PER_SECOND = 60;
 
+    Data::WorldData::Direction GetDragDirection(
+        Data::CoreData::Vector2Int start,
+        Data::CoreData::Vector2Int end) {
+
+        const int deltaX = end.x - start.x;
+        const int deltaY = end.y - start.y;
+
+        if (std::abs(deltaX) >= std::abs(deltaY)) {
+            return deltaX >= 0
+                ? Data::WorldData::Direction::EAST
+                : Data::WorldData::Direction::WEST;
+        }
+
+        return deltaY >= 0
+            ? Data::WorldData::Direction::SOUTH
+            : Data::WorldData::Direction::NORTH;
+    }
+
 } // namespace
 
 namespace Systems::PlayerSystem {
@@ -23,6 +44,7 @@ namespace Systems::PlayerSystem {
         auto& player = context->player;
         auto& map = context->worldMap;
         auto* uiState = &context->buildingMenu;
+        auto* conveyorPreview = &uiState->conveyorPreview;
 
         bool isMoving = false;
         const int moveStep = player.speed / TICKS_PER_SECOND;
@@ -68,16 +90,94 @@ namespace Systems::PlayerSystem {
             static_cast<int>(worldMouse.y)
         );
 
-        const bool isBuildMode =
-            uiState->selectedBuilding != Data::WorldData::BuildingType::NONE;
-
         // Consume UI input
         if (Systems::BuildingMenuSystem::Update(uiState)) {
+            conveyorPreview->isActive = false;
             player.actionTimer = 0;
             return;
         }
 
-        if (IsMouseButtonDown(MOUSE_LEFT_BUTTON)) {
+        const bool isBuildMode =
+            uiState->selectedBuilding != Data::WorldData::BuildingType::NONE;
+
+        if (!isBuildMode) {
+            conveyorPreview->isActive = false;
+        }
+
+        if (isBuildMode &&
+            uiState->selectedBuilding == Data::WorldData::BuildingType::CONVEYOR_BELT) {
+
+            if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+                conveyorPreview->isActive = true;
+                conveyorPreview->isDirectionLocked = false;
+                conveyorPreview->startTile = requestedAction.targetPos;
+                conveyorPreview->endTile = requestedAction.targetPos;
+                player.state = Data::EntityData::PlayerActionState::BUILDING;
+                return;
+            }
+
+            if (conveyorPreview->isActive && IsMouseButtonDown(MOUSE_LEFT_BUTTON)) {
+                if (!conveyorPreview->isDirectionLocked &&
+                    requestedAction.targetPos != conveyorPreview->startTile) {
+
+                    conveyorPreview->direction = GetDragDirection(
+                        conveyorPreview->startTile,
+                        requestedAction.targetPos
+                    );
+                    conveyorPreview->isDirectionLocked = true;
+                }
+
+                if (conveyorPreview->isDirectionLocked) {
+                    switch (conveyorPreview->direction) {
+                        case Data::WorldData::Direction::EAST:
+                            conveyorPreview->endTile = {
+                                std::max(conveyorPreview->startTile.x, requestedAction.targetPos.x),
+                                conveyorPreview->startTile.y
+                            };
+                            break;
+                        case Data::WorldData::Direction::WEST:
+                            conveyorPreview->endTile = {
+                                std::min(conveyorPreview->startTile.x, requestedAction.targetPos.x),
+                                conveyorPreview->startTile.y
+                            };
+                            break;
+                        case Data::WorldData::Direction::SOUTH:
+                            conveyorPreview->endTile = {
+                                conveyorPreview->startTile.x,
+                                std::max(conveyorPreview->startTile.y, requestedAction.targetPos.y)
+                            };
+                            break;
+                        case Data::WorldData::Direction::NORTH:
+                            conveyorPreview->endTile = {
+                                conveyorPreview->startTile.x,
+                                std::min(conveyorPreview->startTile.y, requestedAction.targetPos.y)
+                            };
+                            break;
+                    }
+                }
+                return;
+            }
+
+            if (conveyorPreview->isActive && IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
+                Data::EntityData::PlayerAction conveyorLineAction{};
+                conveyorLineAction.playerID = 1;
+                conveyorLineAction.type = Data::EntityData::ActionType::PLACE_CONVEYOR_LINE;
+                conveyorLineAction.startPos = conveyorPreview->startTile;
+                conveyorLineAction.targetPos = conveyorPreview->endTile;
+                conveyorLineAction.direction = conveyorPreview->direction;
+
+                Systems::InteractionSystem::ExecuteActionOnServer(
+                    player,
+                    map,
+                    conveyorLineAction
+                );
+                conveyorPreview->isActive = false;
+                player.state = Data::EntityData::PlayerActionState::IDLE;
+                return;
+            }
+        }
+
+        if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
 
             if (isBuildMode) {
                 requestedAction.type = Data::EntityData::ActionType::BUILD;

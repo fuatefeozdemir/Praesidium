@@ -29,33 +29,60 @@ namespace {
         }
     }
 
+    Data::WorldData::Direction GetOppositeDirection(
+        Data::WorldData::Direction direction) {
+
+        switch (direction) {
+            case Data::WorldData::Direction::NORTH: return Data::WorldData::Direction::SOUTH;
+            case Data::WorldData::Direction::EAST:  return Data::WorldData::Direction::WEST;
+            case Data::WorldData::Direction::SOUTH: return Data::WorldData::Direction::NORTH;
+            case Data::WorldData::Direction::WEST:  return Data::WorldData::Direction::EAST;
+        }
+
+        return Data::WorldData::Direction::NORTH;
+    }
+
+    Data::CoreData::Vector2Int GetAdjacentPosition(
+        Data::CoreData::Vector2Int position,
+        Data::WorldData::Direction direction) {
+
+        switch (direction) {
+            case Data::WorldData::Direction::NORTH: position.y--; break;
+            case Data::WorldData::Direction::EAST:  position.x++; break;
+            case Data::WorldData::Direction::SOUTH: position.y++; break;
+            case Data::WorldData::Direction::WEST:  position.x--; break;
+        }
+
+        return position;
+    }
+
+    void DisconnectConveyor(
+        Data::WorldData::Map& map,
+        Data::WorldData::BuildingId id) {
+
+        for (int i = 0; i < map.conveyorCount; ++i) {
+            auto& conveyor = map.conveyors[i];
+
+            if (conveyor.nextBuildingId == id) {
+                conveyor.nextBuildingId = INVALID_BUILDING_ID;
+            }
+
+            if (conveyor.previousBuildingId == id) {
+                conveyor.previousBuildingId = INVALID_BUILDING_ID;
+            }
+        }
+    }
+
     void UpdateConveyorConnections(
         Data::WorldData::Map& map,
         Data::WorldData::Building& building) {
 
         auto& conveyor = map.conveyors[building.conveyorIndex];
+        conveyor.previousBuildingId = INVALID_BUILDING_ID;
+        conveyor.nextBuildingId = INVALID_BUILDING_ID;
 
-        Data::CoreData::Vector2Int frontPos = building.position;
-        Data::CoreData::Vector2Int backPos = building.position;
-
-        switch (building.direction) {
-            case Data::WorldData::Direction::NORTH:
-                frontPos.y -= 1;
-                backPos.y += 1;
-                break;
-            case Data::WorldData::Direction::EAST:
-                frontPos.x += 1;
-                backPos.x -= 1;
-                break;
-            case Data::WorldData::Direction::SOUTH:
-                frontPos.y += 1;
-                backPos.y -= 1;
-                break;
-            case Data::WorldData::Direction::WEST:
-                frontPos.x -= 1;
-                backPos.x += 1;
-                break;
-        }
+        const auto frontPos = GetAdjacentPosition(building.position, building.direction);
+        const auto backPos = GetAdjacentPosition(building.position, conveyor.inputDirection);
 
         // 1. Check front tile for outgoing connection
         auto* frontTile = Systems::MapSystem::GetTile(map, frontPos);
@@ -63,13 +90,13 @@ namespace {
 
             auto* frontBuilding = Systems::BuildingSystem::GetBuilding(map, frontTile->buildingId);
 
-            if (frontBuilding) {
-                // TODO: Add Direction Validations here (Does frontBuilding accept input from this side?)
-                conveyor.nextBuildingId = frontBuilding->id;
+            if (frontBuilding &&
+                frontBuilding->conveyorIndex != -1 &&
+                map.conveyors[frontBuilding->conveyorIndex].inputDirection ==
+                    GetOppositeDirection(building.direction)) {
 
-                if (frontBuilding->conveyorIndex != -1) {
-                    map.conveyors[frontBuilding->conveyorIndex].previousBuildingId = building.id;
-                }
+                conveyor.nextBuildingId = frontBuilding->id;
+                map.conveyors[frontBuilding->conveyorIndex].previousBuildingId = building.id;
             }
         }
 
@@ -79,28 +106,12 @@ namespace {
 
             auto* backBuilding = Systems::BuildingSystem::GetBuilding(map, backTile->buildingId);
 
-            if (backBuilding) {
-                // TODO: Add Direction Validations here (Does backBuilding output to this side?)
+            if (backBuilding &&
+                backBuilding->conveyorIndex != -1 &&
+                backBuilding->direction == GetOppositeDirection(conveyor.inputDirection)) {
+
                 conveyor.previousBuildingId = backBuilding->id;
-
-                if (backBuilding->conveyorIndex != -1) {
-                    map.conveyors[backBuilding->conveyorIndex].nextBuildingId = building.id;
-                }
-            }
-        }
-    }
-
-    // Severs connections TO the destroyed building from ANY conveyor.
-    // Prevents dangling references when machines (Furnace, Miner, etc.) are destroyed.
-    void DisconnectNeighbourBuildings(Data::WorldData::Map& map, Data::WorldData::BuildingId destroyedId) {
-
-        // TODO: Optimize this O(N) loop when a formal connection graph is introduced.
-        for (int i = 0; i < map.conveyorCount; ++i) {
-            if (map.conveyors[i].nextBuildingId == destroyedId) {
-                map.conveyors[i].nextBuildingId = INVALID_BUILDING_ID;
-            }
-            if (map.conveyors[i].previousBuildingId == destroyedId) {
-                map.conveyors[i].previousBuildingId = INVALID_BUILDING_ID;
+                map.conveyors[backBuilding->conveyorIndex].nextBuildingId = building.id;
             }
         }
     }
@@ -242,6 +253,7 @@ namespace Systems::BuildingSystem {
             const int componentIndex = map.conveyorCount++;
             map.conveyors[componentIndex] = {};
             map.conveyors[componentIndex].buildingId = newId;
+            map.conveyors[componentIndex].inputDirection = GetOppositeDirection(direction);
             newBuilding.conveyorIndex = componentIndex;
         }
 
@@ -266,6 +278,62 @@ namespace Systems::BuildingSystem {
         return newId;
     }
 
+    void SetConveyorOutputDirection(
+        Data::WorldData::Map& map,
+        Data::WorldData::BuildingId id,
+        Data::WorldData::Direction outputDirection) {
+
+        auto* building = GetBuilding(map, id);
+
+        if (!building || building->conveyorIndex == -1) {
+            return;
+        }
+
+        auto& conveyor = map.conveyors[building->conveyorIndex];
+
+        DisconnectConveyor(map, id);
+
+        if (conveyor.inputDirection == outputDirection) {
+            conveyor.inputDirection = GetOppositeDirection(outputDirection);
+            conveyor.layout = Data::WorldData::ConveyorLayout::STRAIGHT;
+        } else {
+            conveyor.layout = conveyor.inputDirection == GetOppositeDirection(outputDirection)
+                ? Data::WorldData::ConveyorLayout::STRAIGHT
+                : Data::WorldData::ConveyorLayout::CORNER;
+        }
+
+        building->direction = outputDirection;
+        UpdateConveyorConnections(map, *building);
+    }
+
+    void SetConveyorInputDirection(
+        Data::WorldData::Map& map,
+        Data::WorldData::BuildingId id,
+        Data::WorldData::Direction inputDirection) {
+
+        auto* building = GetBuilding(map, id);
+
+        if (!building || building->conveyorIndex == -1) {
+            return;
+        }
+
+        auto& conveyor = map.conveyors[building->conveyorIndex];
+
+        DisconnectConveyor(map, id);
+
+        if (building->direction == inputDirection) {
+            building->direction = GetOppositeDirection(inputDirection);
+            conveyor.layout = Data::WorldData::ConveyorLayout::STRAIGHT;
+        } else {
+            conveyor.layout = building->direction == GetOppositeDirection(inputDirection)
+                ? Data::WorldData::ConveyorLayout::STRAIGHT
+                : Data::WorldData::ConveyorLayout::CORNER;
+        }
+
+        conveyor.inputDirection = inputDirection;
+        UpdateConveyorConnections(map, *building);
+    }
+
     void DestroyBuilding(
         Data::WorldData::Map& map,
         Data::WorldData::BuildingId id) {
@@ -276,7 +344,7 @@ namespace Systems::BuildingSystem {
         int deletedBuildingIndex = static_cast<int>(building - map.buildings);
 
         // Disconnect logic linkages safely (Works for both machines and belts)
-        DisconnectNeighbourBuildings(map, id);
+        DisconnectConveyor(map, id);
 
         // Free up the tiles directly using building->size
         for (int y = 0; y < building->size.y; ++y) {

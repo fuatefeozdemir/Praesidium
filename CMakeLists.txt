@@ -45,6 +45,8 @@ add_executable(Praesidium ${SOURCES} ${HEADERS}
         src/Systems/ChunkSystem.cpp
         include/Systems/ConveyorSystem.h
         src/Systems/ConveyorSystem.cpp
+        include/Interface/World/ConveyorRenderer.h
+        src/Interface/World/ConveyorRenderer.cpp
 )
 
 target_link_libraries(Praesidium PRIVATE raylib)

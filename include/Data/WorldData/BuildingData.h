@@ -143,6 +143,11 @@ namespace Data::WorldData {
     constexpr int CONVEYOR_ITEM_SPACING =
     CONVEYOR_PROGRESS_PER_TILE / MAX_CONVEYOR_ITEMS;
 
+    enum class ConveyorLayout {
+        STRAIGHT,
+        CORNER
+    };
+
     struct ConveyorItem {
         Item item;
         uint16_t progress = 0; // 0-1024
@@ -150,6 +155,9 @@ namespace Data::WorldData {
 
     struct ConveyorComponent {
         BuildingId buildingId = -1;
+
+        ConveyorLayout layout = ConveyorLayout::STRAIGHT;
+        Direction inputDirection = Direction::SOUTH;
 
         BuildingId previousBuildingId = -1;
         BuildingId nextBuildingId = -1;

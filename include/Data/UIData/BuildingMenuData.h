@@ -35,11 +35,21 @@ namespace Data::UIData {
         // if item ordering is not required.
     };
 
+    struct ConveyorPlacementPreview {
+        bool isActive = false;
+        bool isDirectionLocked = false;
+
+        Data::CoreData::Vector2Int startTile = {0, 0};
+        Data::CoreData::Vector2Int endTile = {0, 0};
+        Data::WorldData::Direction direction = Data::WorldData::Direction::NORTH;
+    };
+
     struct BuildingMenuState {
         bool isOpen = false;
 
         BuildingCategory activeCategory = BuildingCategory::LOGISTICS;
         Data::WorldData::BuildingType selectedBuilding = Data::WorldData::BuildingType::NONE;
+        ConveyorPlacementPreview conveyorPreview;
 
         // Main panel bounds
         Rectangle panelBounds = {20.0f, 20.0f, 350.0f, 500.0f};

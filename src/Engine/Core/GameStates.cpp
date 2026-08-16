@@ -1,12 +1,14 @@
 #include "../../../include/Engine/Core/GameStates.h"
 
 #include "../../../include/Interface/UI/BuildingMenuRenderer.h"
+#include "../../../include/Interface/World/ConveyorRenderer.h"
 #include "../../../include/Interface/UI/MainMenuRenderer.h"
 #include "../../../include/Interface/World/MapRenderer.h"
 #include "../../../include/Interface/World/PlayerRenderer.h"
 #include "../../../include/Systems/CameraSystem.h"
 #include "../../../include/Systems/PlayerSystem.h"
 #include "../../../include/Systems/ChunkSystem.h"
+#include "../../../include/Systems/ConveyorSystem.h"
 
 #include "raylib.h"
 
@@ -47,6 +49,7 @@ namespace Engine::Core {
         Systems::CameraSystem::Update();
 
         Systems::ChunkSystem::Update(context);
+        Systems::ConveyorSystem::Update(context->worldMap);
 
         if (IsKeyPressed(KEY_ESCAPE)) {
             context->currentState =
@@ -60,6 +63,12 @@ namespace Engine::Core {
         Systems::CameraSystem::BeginWorldDrawing();
 
         Interface::World::MapRenderer::Draw(context->worldMap);
+        Interface::World::ConveyorRenderer::Draw(context->worldMap);
+        Interface::World::ConveyorRenderer::DrawPlacementPreview(
+            context->worldMap,
+            context->player,
+            context->buildingMenu
+        );
         Interface::World::PlayerRenderer::Draw(context->player);
 
         Systems::CameraSystem::EndWorldDrawing();

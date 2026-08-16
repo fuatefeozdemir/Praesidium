@@ -21,6 +21,97 @@ namespace {
                std::abs(playerTile.y - targetTile.y) <= maxRange;
     }
 
+    Data::WorldData::Direction GetOppositeDirection(
+        Data::WorldData::Direction direction) {
+
+        switch (direction) {
+            case Data::WorldData::Direction::NORTH: return Data::WorldData::Direction::SOUTH;
+            case Data::WorldData::Direction::EAST:  return Data::WorldData::Direction::WEST;
+            case Data::WorldData::Direction::SOUTH: return Data::WorldData::Direction::NORTH;
+            case Data::WorldData::Direction::WEST:  return Data::WorldData::Direction::EAST;
+        }
+
+        return Data::WorldData::Direction::NORTH;
+    }
+
+    void PlaceConveyorLine(
+        Data::EntityData::Player& player,
+        Data::WorldData::Map& map,
+        const Data::EntityData::PlayerAction& action) {
+
+        const bool isHorizontal =
+            action.direction == Data::WorldData::Direction::EAST ||
+            action.direction == Data::WorldData::Direction::WEST;
+
+        const int length = isHorizontal
+            ? std::abs(action.targetPos.x - action.startPos.x)
+            : std::abs(action.targetPos.y - action.startPos.y);
+
+        const int step =
+            action.direction == Data::WorldData::Direction::EAST ||
+            action.direction == Data::WorldData::Direction::SOUTH
+            ? 1
+            : -1;
+
+        const auto playerTile = Systems::MapSystem::PixelToTile(
+            player.position.x,
+            player.position.y
+        );
+
+        for (int offset = 0; offset <= length; ++offset) {
+            const Data::CoreData::Vector2Int position = isHorizontal
+                ? Data::CoreData::Vector2Int{action.startPos.x + offset * step, action.startPos.y}
+                : Data::CoreData::Vector2Int{action.startPos.x, action.startPos.y + offset * step};
+
+            if (!IsWithinInteractionRange(playerTile, position, BUILD_RANGE)) {
+                continue;
+            }
+
+            const auto chunkPos = Systems::MapSystem::WorldToChunk(position);
+
+            if (!Systems::MapSystem::IsInsideWorld(map, chunkPos)) {
+                continue;
+            }
+
+            auto* tile = Systems::MapSystem::GetOrCreateTile(map, position);
+
+            if (!tile) {
+                continue;
+            }
+
+            if (tile->buildingId != -1) {
+                auto* building = Systems::BuildingSystem::GetBuilding(map, tile->buildingId);
+
+                if (building &&
+                    building->type == Data::WorldData::BuildingType::CONVEYOR_BELT) {
+
+                    if (offset == 0) {
+                        Systems::BuildingSystem::SetConveyorOutputDirection(
+                            map,
+                            building->id,
+                            action.direction
+                        );
+                    } else if (offset == length) {
+                        Systems::BuildingSystem::SetConveyorInputDirection(
+                            map,
+                            building->id,
+                            GetOppositeDirection(action.direction)
+                        );
+                    }
+                }
+
+                continue;
+            }
+
+            Systems::BuildingSystem::CreateBuilding(
+                map,
+                Data::WorldData::BuildingType::CONVEYOR_BELT,
+                position,
+                action.direction
+            );
+        }
+    }
+
 } // namespace
 
 namespace Systems::InteractionSystem {
@@ -29,6 +120,11 @@ namespace Systems::InteractionSystem {
         Data::EntityData::Player& player,
         Data::WorldData::Map& map,
         const Data::EntityData::PlayerAction& action) {
+
+        if (action.type == Data::EntityData::ActionType::PLACE_CONVEYOR_LINE) {
+            PlaceConveyorLine(player, map, action);
+            return;
+        }
 
         const auto targetTile = action.targetPos;
         const auto chunkPos = Systems::MapSystem::WorldToChunk(targetTile);
@@ -115,7 +211,7 @@ namespace Systems::InteractionSystem {
                     map,
                     action.buildType,
                     targetTile,
-                    Data::WorldData::Direction::NORTH
+                    action.direction
                 );
 
                 if (id != -1) {

@@ -135,6 +135,12 @@ namespace {
 
             const auto& building = map.buildings[i];
 
+            // Conveyors have their own renderer so that item progress and
+            // direction can be visualized independently from other buildings.
+            if (building.type == Data::WorldData::BuildingType::CONVEYOR_BELT) {
+                continue;
+            }
+
             DrawBuilding(
                 building,
                 building.position.x * TILE_SIZE_PIXELS,
