@@ -35,6 +35,31 @@ namespace Data::WorldData {
         WEST
     };
 
+    constexpr Direction GetOppositeDirection(Direction direction) {
+        switch (direction) {
+            case Direction::NORTH: return Direction::SOUTH;
+            case Direction::EAST:  return Direction::WEST;
+            case Direction::SOUTH: return Direction::NORTH;
+            case Direction::WEST:  return Direction::EAST;
+        }
+
+        return Direction::NORTH;
+    }
+
+    constexpr CoreData::Vector2Int GetAdjacentPosition(
+        CoreData::Vector2Int position,
+        Direction direction) {
+
+        switch (direction) {
+            case Direction::NORTH: --position.y; break;
+            case Direction::EAST:  ++position.x; break;
+            case Direction::SOUTH: ++position.y; break;
+            case Direction::WEST:  --position.x; break;
+        }
+
+        return position;
+    }
+
     // Static Building Definitions
 
     struct BuildingDefinition {

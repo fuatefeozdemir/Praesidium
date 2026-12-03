@@ -21,19 +21,6 @@ namespace {
                std::abs(playerTile.y - targetTile.y) <= maxRange;
     }
 
-    Data::WorldData::Direction GetOppositeDirection(
-        Data::WorldData::Direction direction) {
-
-        switch (direction) {
-            case Data::WorldData::Direction::NORTH: return Data::WorldData::Direction::SOUTH;
-            case Data::WorldData::Direction::EAST:  return Data::WorldData::Direction::WEST;
-            case Data::WorldData::Direction::SOUTH: return Data::WorldData::Direction::NORTH;
-            case Data::WorldData::Direction::WEST:  return Data::WorldData::Direction::EAST;
-        }
-
-        return Data::WorldData::Direction::NORTH;
-    }
-
     void PlaceConveyorLine(
         Data::EntityData::Player& player,
         Data::WorldData::Map& map,
@@ -95,7 +82,7 @@ namespace {
                         Systems::BuildingSystem::SetConveyorInputDirection(
                             map,
                             building->id,
-                            GetOppositeDirection(action.direction)
+                            Data::WorldData::GetOppositeDirection(action.direction)
                         );
                     }
                 }

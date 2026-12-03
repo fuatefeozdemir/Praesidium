@@ -5,6 +5,7 @@
 
 #include "../../../include/Interface/UI/MainMenuRenderer.h"
 
+#include "../../../include/Systems/BuildingSystem.h"
 #include "../../../include/Systems/CameraSystem.h"
 #include "../../../include/Systems/MapSystem.h"
 #include "../../../include/Systems/ChunkSystem.h"
@@ -20,6 +21,31 @@ namespace Engine::Core::Application {
         constexpr int WORLD_HEIGHT = 100;
 
         constexpr double FIXED_TIME_STEP = 1.0 / 60.0;
+
+        void SetUpMiningDemo(Data::CoreData::GameContext& context) {
+            using namespace Data::WorldData;
+
+            auto& map = context.worldMap;
+            const auto spawn = Systems::MapSystem::PixelToTile(
+                context.player.position.x, context.player.position.y);
+            const Data::CoreData::Vector2Int deposit{spawn.x + 2, spawn.y};
+
+            for (int y = 0; y < 3; ++y) {
+                for (int x = 0; x < 3; ++x) {
+                    auto* tile = Systems::MapSystem::GetOrCreateTile(
+                        map, {deposit.x + x, deposit.y + y});
+                    if (tile) {
+                        tile->ore = ItemType::IRON_ORE;
+                    }
+                }
+            }
+
+            Systems::BuildingSystem::CreateBuilding(map, BuildingType::MINER, deposit, Direction::NORTH);
+            for (int y = 1; y <= 3; ++y) {
+                Systems::BuildingSystem::CreateBuilding(
+                    map, BuildingType::CONVEYOR_BELT, {deposit.x, deposit.y - y}, Direction::NORTH);
+            }
+        }
 
         void InitializeEngine() {
 
@@ -51,6 +77,7 @@ namespace Engine::Core::Application {
                 WORLD_WIDTH,
                 WORLD_HEIGHT
             );
+            SetUpMiningDemo(context);
         }
 
     } // namespace

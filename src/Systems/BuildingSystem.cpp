@@ -4,6 +4,7 @@
 namespace {
 
     constexpr int INVALID_BUILDING_ID = -1;
+    constexpr int MINER_TICKS_PER_ORE = 60;
 
     // Helper template to safely swap & pop any ECS component and update the owner's index.
     template <typename T>
@@ -29,31 +30,21 @@ namespace {
         }
     }
 
-    Data::WorldData::Direction GetOppositeDirection(
-        Data::WorldData::Direction direction) {
+    Data::WorldData::ItemType FindOre(
+        Data::WorldData::Map& map,
+        const Data::WorldData::Building& building) {
 
-        switch (direction) {
-            case Data::WorldData::Direction::NORTH: return Data::WorldData::Direction::SOUTH;
-            case Data::WorldData::Direction::EAST:  return Data::WorldData::Direction::WEST;
-            case Data::WorldData::Direction::SOUTH: return Data::WorldData::Direction::NORTH;
-            case Data::WorldData::Direction::WEST:  return Data::WorldData::Direction::EAST;
+        for (int y = 0; y < building.size.y; ++y) {
+            for (int x = 0; x < building.size.x; ++x) {
+                const auto* tile = Systems::MapSystem::GetTile(
+                    map, {building.position.x + x, building.position.y + y});
+                if (tile && tile->ore != Data::WorldData::ItemType::NONE) {
+                    return tile->ore;
+                }
+            }
         }
 
-        return Data::WorldData::Direction::NORTH;
-    }
-
-    Data::CoreData::Vector2Int GetAdjacentPosition(
-        Data::CoreData::Vector2Int position,
-        Data::WorldData::Direction direction) {
-
-        switch (direction) {
-            case Data::WorldData::Direction::NORTH: position.y--; break;
-            case Data::WorldData::Direction::EAST:  position.x++; break;
-            case Data::WorldData::Direction::SOUTH: position.y++; break;
-            case Data::WorldData::Direction::WEST:  position.x--; break;
-        }
-
-        return position;
+        return Data::WorldData::ItemType::NONE;
     }
 
     void DisconnectConveyor(
@@ -230,8 +221,11 @@ namespace Systems::BuildingSystem {
 
         if (definition->hasExtractor) {
             const int componentIndex = map.extractorCount++;
-            map.extractors[componentIndex] = {};
-            map.extractors[componentIndex].buildingId = newId;
+            map.extractors[componentIndex] = {
+                .buildingId = newId,
+                .targetOre = FindOre(map, newBuilding),
+                .ticksPerMine = MINER_TICKS_PER_ORE
+            };
             newBuilding.extractorIndex = componentIndex;
         }
 
