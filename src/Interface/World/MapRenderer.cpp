@@ -9,6 +9,32 @@ namespace {
 
     constexpr float TILE_SIZE_PIXELS = Engine::Config::TILE_SIZE;
 
+    void DrawJunctionPort(Vector2 center, Data::WorldData::Direction side, bool isOutput) {
+        const auto step = GetAdjacentPosition({0, 0}, side);
+        const Vector2 outward{static_cast<float>(step.x), static_cast<float>(step.y)};
+        const Vector2 edge{center.x + outward.x * 14.0f, center.y + outward.y * 14.0f};
+        const Color color = isOutput ? YELLOW : RAYWHITE;
+        DrawLineEx(center, edge, 2.0f, color);
+
+        const Vector2 direction = isOutput ? outward : Vector2{-outward.x, -outward.y};
+        const Vector2 tip{center.x + outward.x * 10.0f + direction.x * 3.0f,
+                          center.y + outward.y * 10.0f + direction.y * 3.0f};
+        const Vector2 base{tip.x - direction.x * 6.0f, tip.y - direction.y * 6.0f};
+        DrawTriangle(tip, {base.x - direction.y * 4.0f, base.y + direction.x * 4.0f},
+                     {base.x + direction.y * 4.0f, base.y - direction.x * 4.0f}, color);
+    }
+
+    void DrawJunctionPorts(Rectangle bounds, Data::WorldData::BuildingType type, Data::WorldData::Direction direction) {
+        const auto ports = GetJunctionPorts(type, direction);
+        const Vector2 center{bounds.x + bounds.width * 0.5f, bounds.y + bounds.height * 0.5f};
+        for (int i = 0; i < ports.inputCount; ++i) {
+            DrawJunctionPort(center, ports.inputs[i], false);
+        }
+        for (int i = 0; i < ports.outputCount; ++i) {
+            DrawJunctionPort(center, ports.outputs[i], true);
+        }
+    }
+
     void DrawFloor(
         const Data::WorldData::Tile& tile,
         float posX,
@@ -108,6 +134,12 @@ namespace {
             case Data::WorldData::BuildingType::CONVEYOR_BELT:
                 color = GREEN;
                 break;
+            case Data::WorldData::BuildingType::MERGER:
+                color = DARKBLUE;
+                break;
+            case Data::WorldData::BuildingType::SPLITTER:
+                color = DARKPURPLE;
+                break;
 
             default:
                 break;
@@ -123,6 +155,9 @@ namespace {
             2.0f,
             RAYWHITE
         );
+        if (IsConveyorJunction(building.type)) {
+            DrawJunctionPorts({posX, posY, width, height}, building.type, building.direction);
+        }
     }
 
     void DrawBuildings(const Data::WorldData::Map& map) {
@@ -202,6 +237,9 @@ namespace Interface::World::MapRenderer {
         const Color color = preview.canPlace ? GREEN : RED;
         DrawRectangleRec(bounds, Fade(color, 0.35f));
         DrawRectangleLinesEx(bounds, 2.0f, color);
+        if (IsConveyorJunction(menu.selectedBuilding)) {
+            DrawJunctionPorts(bounds, menu.selectedBuilding, preview.direction);
+        }
     }
 
     void Draw(const Data::WorldData::Map& map) {

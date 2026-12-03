@@ -27,7 +27,7 @@ namespace {
         return dy > 0.0f ? Direction::SOUTH : Direction::NORTH;
     }
 
-    Data::WorldData::Direction GetConveyorHoverDirection(Vector2 mouse, Data::CoreData::Vector2Int tile) {
+    Data::WorldData::Direction GetTileEdgeDirection(Vector2 mouse, Data::CoreData::Vector2Int tile) {
         constexpr float tileSize = Engine::Config::TILE_SIZE;
         return GetDirection(mouse.x - (tile.x + 0.5f) * tileSize,
                             mouse.y - (tile.y + 0.5f) * tileSize);
@@ -107,16 +107,20 @@ namespace Systems::PlayerSystem {
         }
 
         if (isBuildMode && !conveyorSelected) {
+            if (Data::WorldData::IsConveyorJunction(uiState->selectedBuilding)) {
+                requestedAction.direction = GetTileEdgeDirection(worldMouse, requestedAction.targetPos);
+            }
             buildingPreview = {
                 .tile = requestedAction.targetPos,
                 .isVisible = true,
                 .canPlace = Systems::InteractionSystem::CanBuildAt(
-                    player, map, uiState->selectedBuilding, requestedAction.targetPos)
+                    player, map, uiState->selectedBuilding, requestedAction.targetPos),
+                .direction = requestedAction.direction
             };
         }
 
         if (conveyorSelected) {
-            const auto hoverDirection = GetConveyorHoverDirection(worldMouse, requestedAction.targetPos);
+            const auto hoverDirection = GetTileEdgeDirection(worldMouse, requestedAction.targetPos);
             if (!conveyorPreview->isDragging && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
                 conveyorPreview->isDragging = true;
                 conveyorPreview->isAxisLocked = false;

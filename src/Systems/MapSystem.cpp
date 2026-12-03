@@ -124,7 +124,7 @@ namespace Systems::MapSystem {
         map.powerProducerCount = 0;
         map.powerConsumerCount = 0;
         map.conveyorCount = 0;
-        map.splitterCount = 0;
+        map.junctionCount = 0;
     }
 
     Data::WorldData::Chunk* GetChunk(

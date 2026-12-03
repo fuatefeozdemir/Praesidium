@@ -64,6 +64,7 @@ namespace Data::UIData {
         Data::CoreData::Vector2Int tile{};
         bool isVisible = false;
         bool canPlace = false;
+        Data::WorldData::Direction direction = Data::WorldData::Direction::NORTH;
     };
 
     struct BuildingMenuState {

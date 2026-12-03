@@ -2,6 +2,8 @@
 
 #include "raylib.h"
 
+#include <utility>
+
 namespace {
 
     constexpr float PANEL_PADDING = 20.0f;
@@ -21,36 +23,37 @@ namespace Systems::BuildingMenuSystem {
         using namespace Data::WorldData;
 
         state->currentCategoryItems.clear();
-        BuildingMenuItem item{};
+        const auto addItem = [&](BuildingMenuItem item) {
+            item.bounds = {
+                state->panelBounds.x + PANEL_PADDING,
+                state->panelBounds.y + ITEM_OFFSET_Y +
+                    static_cast<float>(state->currentCategoryItems.size()) * (ITEM_HEIGHT + 8.0f),
+                ITEM_WIDTH,
+                ITEM_HEIGHT
+            };
+            state->currentCategoryItems.push_back(std::move(item));
+        };
 
         switch (state->activeCategory) {
             case BuildingCategory::EXTRACTION:
-                item.type = BuildingType::MINER;
-                item.name = "Kazici";
-                item.description = "Damar uzerinden cevher cikarir.";
+                addItem({.type = BuildingType::MINER, .name = "Kazici",
+                         .description = "Damar uzerinden cevher cikarir."});
                 break;
             case BuildingCategory::LOGISTICS:
-                item.type = BuildingType::CONVEYOR_BELT;
-                item.name = "Konveyor";
-                item.description = "Esyalari tasir.";
-                item.cost[ItemType::IRON_ORE] = 2;
+                addItem({.type = BuildingType::CONVEYOR_BELT, .name = "Konveyor",
+                         .description = "Esyalari tasir.", .cost = {{ItemType::IRON_ORE, 2}}});
+                addItem({.type = BuildingType::MERGER, .name = "Birlestirici",
+                         .description = "Iki banttan sirayla esya alir."});
+                addItem({.type = BuildingType::SPLITTER, .name = "Ayirici",
+                         .description = "Esyalari acik cikislara dagitir."});
                 break;
             case BuildingCategory::PRODUCTION:
-                item.type = BuildingType::FURNACE;
-                item.name = "Firin";
-                item.description = "Demir cevherini kulceye donusturur.";
+                addItem({.type = BuildingType::FURNACE, .name = "Firin",
+                         .description = "Demir cevherini kulceye donusturur."});
                 break;
             default:
-                return;
+                break;
         }
-
-        item.bounds = {
-            state->panelBounds.x + PANEL_PADDING,
-            state->panelBounds.y + ITEM_OFFSET_Y,
-            ITEM_WIDTH,
-            ITEM_HEIGHT
-        };
-        state->currentCategoryItems.push_back(item);
     }
 
     bool Update(Data::UIData::BuildingMenuState* state) {

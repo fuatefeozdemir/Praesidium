@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 #include "../CoreData/Vector2Int.h"
@@ -16,7 +17,8 @@ namespace Data::WorldData {
         FURNACE,
         CONVEYOR_BELT,
         SPLITTER,
-        COAL_GENERATOR
+        COAL_GENERATOR,
+        MERGER
         // TODO: Expand with additional buildings.
     };
 
@@ -60,6 +62,26 @@ namespace Data::WorldData {
         return position;
     }
 
+    constexpr bool IsConveyorJunction(BuildingType type) {
+        return type == BuildingType::MERGER || type == BuildingType::SPLITTER;
+    }
+
+    struct JunctionPorts {
+        std::array<Direction, 2> inputs;
+        std::array<Direction, 2> outputs;
+        int inputCount;
+        int outputCount;
+    };
+
+    constexpr JunctionPorts GetJunctionPorts(BuildingType type, Direction stem) {
+        const auto left = static_cast<Direction>((static_cast<int>(stem) + 3) % 4);
+        const auto right = static_cast<Direction>((static_cast<int>(stem) + 1) % 4);
+        if (type == BuildingType::SPLITTER) {
+            return {{stem}, {left, right}, 1, 2};
+        }
+        return {{left, right}, {stem}, 2, 1};
+    }
+
     // Static Building Definitions
 
     struct BuildingDefinition {
@@ -76,7 +98,7 @@ namespace Data::WorldData {
         bool hasPowerProducer;
         bool hasPowerConsumer;
         bool hasConveyor;
-        bool hasSplitter;
+        bool hasJunction;
         ItemAmount conveyorInputCapacity{};
         int defaultRecipeId = -1;
     };
@@ -84,12 +106,13 @@ namespace Data::WorldData {
     // TODO: Load building definitions from external data.
 
     inline constexpr BuildingDefinition BuildingRegistry[] = {
-        // Type,                       Size,   HP,   Tier, Health, Inv,   Prod,  Ext,   PwrProd, PwrCons, Conv,  Split, Input capacity, Recipe
+        // Type,                       Size,   HP,   Tier, Health, Inv,   Prod,  Ext,   PwrProd, PwrCons, Conv,  Junction, Input capacity, Recipe
         { BuildingType::WALL,          {1, 1}, 500,  1,    true,   false, false, false, false,   false,   false, false },
         { BuildingType::MINER,         {2, 2}, 200,  1,    true,   true,  false, true,  false,   true,    false, false },
         { BuildingType::FURNACE,       {2, 2}, 300,  1,    true,   true,  true,  false, false,   true,    false, false, {ItemType::IRON_ORE, 8}, SMELT_IRON_RECIPE_ID },
         { BuildingType::CONVEYOR_BELT, {1, 1}, 50,   1,    true,   false, false, false, false,   false,   true,  false },
         { BuildingType::SPLITTER,      {1, 1}, 100,  1,    true,   false, false, false, false,   false,   false, true  },
+        { BuildingType::MERGER,        {1, 1}, 100,  1,    true,   false, false, false, false,   false,   false, true  },
         { BuildingType::COAL_GENERATOR,{3, 3}, 400,  1,    true,   true,  false, false, true,    false,   false, false }
     };
 
@@ -122,7 +145,7 @@ namespace Data::WorldData {
         int powerProducerIndex = -1;
         int powerConsumerIndex = -1;
         int conveyorIndex = -1;
-        int splitterIndex = -1;
+        int junctionIndex = -1;
         int healthIndex = -1;
     };
 
@@ -198,9 +221,9 @@ namespace Data::WorldData {
         int speedPerTick = 16;
     };
 
-    struct SplitterComponent {
+    struct JunctionComponent {
         BuildingId buildingId = -1;
-        int outputCounter = 0;
+        int nextPort = 0;
     };
 
 } // namespace Data::WorldData

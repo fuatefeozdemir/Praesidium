@@ -20,7 +20,7 @@ namespace Data::WorldData {
     constexpr int MAX_EXTRACTORS = 10000;
     constexpr int MAX_POWER_COMPONENTS = 40000;
     constexpr int MAX_CONVEYORS = 50000;
-    constexpr int MAX_SPLITTERS = 10000;
+    constexpr int MAX_JUNCTIONS = 10000;
 
     enum class FloorType : uint8_t {
         STONE,
@@ -102,8 +102,8 @@ namespace Data::WorldData {
         ConveyorComponent conveyors[MAX_CONVEYORS];
         int conveyorCount = 0;
 
-        SplitterComponent splitters[MAX_SPLITTERS];
-        int splitterCount = 0;
+        JunctionComponent junctions[MAX_JUNCTIONS];
+        int junctionCount = 0;
     };
 
 } // namespace Data::WorldData

@@ -65,9 +65,9 @@ namespace {
         }
     }
 
-    void ConnectFurnaceInput(
+    void ConnectInputBelt(
         Data::WorldData::Map& map,
-        Data::WorldData::BuildingId furnaceId,
+        Data::WorldData::BuildingId targetId,
         Data::CoreData::Vector2Int edgeTile,
         Data::WorldData::Direction outward) {
 
@@ -78,7 +78,7 @@ namespace {
 
         const auto* belt = Systems::BuildingSystem::GetBuilding(map, tile->buildingId);
         if (belt && belt->conveyorIndex >= 0 && belt->direction == GetOppositeDirection(outward)) {
-            map.conveyors[belt->conveyorIndex].nextBuildingId = furnaceId;
+            map.conveyors[belt->conveyorIndex].nextBuildingId = targetId;
         }
     }
 
@@ -90,12 +90,33 @@ namespace {
         const int bottom = top + furnace.size.y - 1;
 
         for (int x = left; x <= right; ++x) {
-            ConnectFurnaceInput(map, furnace.id, {x, top}, Direction::NORTH);
-            ConnectFurnaceInput(map, furnace.id, {x, bottom}, Direction::SOUTH);
+            ConnectInputBelt(map, furnace.id, {x, top}, Direction::NORTH);
+            ConnectInputBelt(map, furnace.id, {x, bottom}, Direction::SOUTH);
         }
         for (int y = top; y <= bottom; ++y) {
-            ConnectFurnaceInput(map, furnace.id, {left, y}, Direction::WEST);
-            ConnectFurnaceInput(map, furnace.id, {right, y}, Direction::EAST);
+            ConnectInputBelt(map, furnace.id, {left, y}, Direction::WEST);
+            ConnectInputBelt(map, furnace.id, {right, y}, Direction::EAST);
+        }
+    }
+
+    void ConnectJunction(Data::WorldData::Map& map, const Data::WorldData::Building& junction) {
+        const auto ports = GetJunctionPorts(junction.type, junction.direction);
+        for (int i = 0; i < ports.inputCount; ++i) {
+            ConnectInputBelt(map, junction.id, junction.position, ports.inputs[i]);
+        }
+        for (int i = 0; i < ports.outputCount; ++i) {
+            const auto direction = ports.outputs[i];
+            const auto* tile = Systems::MapSystem::GetTile(map, GetAdjacentPosition(junction.position, direction));
+            if (!tile || tile->buildingId == INVALID_BUILDING_ID) {
+                continue;
+            }
+            const auto* belt = Systems::BuildingSystem::GetBuilding(map, tile->buildingId);
+            if (belt && belt->conveyorIndex >= 0) {
+                auto& conveyor = map.conveyors[belt->conveyorIndex];
+                if (conveyor.inputDirection == GetOppositeDirection(direction)) {
+                    conveyor.previousBuildingId = junction.id;
+                }
+            }
         }
     }
 
@@ -119,6 +140,14 @@ namespace {
             if (frontBuilding) {
                 if (frontBuilding->type == Data::WorldData::BuildingType::FURNACE) {
                     conveyor.nextBuildingId = frontBuilding->id;
+                } else if (IsConveyorJunction(frontBuilding->type)) {
+                    const auto ports = GetJunctionPorts(frontBuilding->type, frontBuilding->direction);
+                    for (int i = 0; i < ports.inputCount; ++i) {
+                        if (ports.inputs[i] == GetOppositeDirection(building.direction)) {
+                            conveyor.nextBuildingId = frontBuilding->id;
+                            break;
+                        }
+                    }
                 } else if (frontBuilding->conveyorIndex != -1 &&
                     map.conveyors[frontBuilding->conveyorIndex].inputDirection ==
                         GetOppositeDirection(building.direction)) {
@@ -134,7 +163,15 @@ namespace {
 
             auto* backBuilding = Systems::BuildingSystem::GetBuilding(map, backTile->buildingId);
 
-            if (backBuilding &&
+            if (backBuilding && IsConveyorJunction(backBuilding->type)) {
+                const auto ports = GetJunctionPorts(backBuilding->type, backBuilding->direction);
+                for (int i = 0; i < ports.outputCount; ++i) {
+                    if (ports.outputs[i] == GetOppositeDirection(conveyor.inputDirection)) {
+                        conveyor.previousBuildingId = backBuilding->id;
+                        break;
+                    }
+                }
+            } else if (backBuilding &&
                 backBuilding->conveyorIndex != -1 &&
                 backBuilding->direction == GetOppositeDirection(conveyor.inputDirection)) {
 
@@ -175,7 +212,7 @@ namespace Systems::BuildingSystem {
         if (definition->hasPowerProducer && map.powerProducerCount >= Data::WorldData::MAX_POWER_COMPONENTS) return false;
         if (definition->hasPowerConsumer && map.powerConsumerCount >= Data::WorldData::MAX_POWER_COMPONENTS) return false;
         if (definition->hasConveyor && map.conveyorCount >= Data::WorldData::MAX_CONVEYORS) return false;
-        if (definition->hasSplitter && map.splitterCount >= Data::WorldData::MAX_SPLITTERS) return false;
+        if (definition->hasJunction && map.junctionCount >= Data::WorldData::MAX_JUNCTIONS) return false;
 
         for (int y = 0; y < definition->defaultSize.y; ++y) {
 
@@ -233,7 +270,7 @@ namespace Systems::BuildingSystem {
         newBuilding.powerProducerIndex = -1;
         newBuilding.powerConsumerIndex = -1;
         newBuilding.conveyorIndex = -1;
-        newBuilding.splitterIndex = -1;
+        newBuilding.junctionIndex = -1;
 
         if (definition->hasHealth) {
             const int componentIndex = map.healthCount++;
@@ -290,11 +327,10 @@ namespace Systems::BuildingSystem {
             newBuilding.conveyorIndex = componentIndex;
         }
 
-        if (definition->hasSplitter) {
-            const int componentIndex = map.splitterCount++;
-            map.splitters[componentIndex] = {};
-            map.splitters[componentIndex].buildingId = newId;
-            newBuilding.splitterIndex = componentIndex;
+        if (definition->hasJunction) {
+            const int componentIndex = map.junctionCount++;
+            map.junctions[componentIndex] = {.buildingId = newId};
+            newBuilding.junctionIndex = componentIndex;
         }
 
         for (int y = 0; y < definition->defaultSize.y; ++y) {
@@ -306,6 +342,8 @@ namespace Systems::BuildingSystem {
 
         if (definition->hasConveyor) {
             UpdateConveyorConnections(map, newBuilding);
+        } else if (definition->hasJunction) {
+            ConnectJunction(map, newBuilding);
         } else if (type == Data::WorldData::BuildingType::FURNACE) {
             ConnectFurnaceInputs(map, newBuilding);
         }
@@ -366,7 +404,7 @@ namespace Systems::BuildingSystem {
         SwapAndPopComponent(map, building->extractorIndex, map.extractors, map.extractorCount, &Data::WorldData::Building::extractorIndex);
         SwapAndPopComponent(map, building->powerProducerIndex, map.powerProducers, map.powerProducerCount, &Data::WorldData::Building::powerProducerIndex);
         SwapAndPopComponent(map, building->powerConsumerIndex, map.powerConsumers, map.powerConsumerCount, &Data::WorldData::Building::powerConsumerIndex);
-        SwapAndPopComponent(map, building->splitterIndex, map.splitters, map.splitterCount, &Data::WorldData::Building::splitterIndex);
+        SwapAndPopComponent(map, building->junctionIndex, map.junctions, map.junctionCount, &Data::WorldData::Building::junctionIndex);
 
         // SWAP & POP: Main Building Array
         int lastBuildingIdx = map.buildingCount - 1;

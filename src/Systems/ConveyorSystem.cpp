@@ -33,6 +33,24 @@ namespace {
         return {{left - 1, bottom - (index - width)}, Direction::EAST};
     }
 
+    ConveyorComponent* GetActiveConveyorAt(Map& map, Data::CoreData::Vector2Int position) {
+        const auto* tile = Systems::MapSystem::GetTile(map, position);
+        if (!tile || tile->buildingId == Systems::BuildingSystem::INVALID_BUILDING_ID) {
+            return nullptr;
+        }
+
+        const auto* belt = Systems::BuildingSystem::GetBuilding(map, tile->buildingId);
+        if (!belt || belt->state != BuildingState::ACTIVE || belt->conveyorIndex < 0) {
+            return nullptr;
+        }
+        return &map.conveyors[belt->conveyorIndex];
+    }
+
+    void RemoveFrontItem(ConveyorComponent& conveyor) {
+        --conveyor.itemCount;
+        conveyor.items[conveyor.itemCount] = {};
+    }
+
     bool TryInjectItem(ConveyorComponent& conveyor, const Item& item, uint16_t carryOverProgress) {
         if (!Systems::ConveyorSystem::CanAcceptItem(conveyor)) {
             return false;
@@ -143,18 +161,47 @@ namespace {
                     // TODO: Implement Machine/Inventory insertion logic
                     break;
                 }
-                case BuildingType::SPLITTER: {
-                    // TODO: Implement Splitter logic
-                    break;
-                }
                 default:
                     break;
             }
 
             if (transferSuccessful) {
-                conveyor.items[frontIndex] = {}; // Clear ghost item data
-                conveyor.itemCount--;
+                RemoveFrontItem(conveyor);
             }
+        }
+    }
+
+    void ProcessJunction(Map& map, JunctionComponent& junction) {
+        const auto* building = Systems::BuildingSystem::GetBuilding(map, junction.buildingId);
+        if (!building || building->state != BuildingState::ACTIVE) {
+            return;
+        }
+
+        const auto ports = GetJunctionPorts(building->type, building->direction);
+        for (int offset = 0; offset < ports.inputCount; ++offset) {
+            const int inputIndex = (junction.nextPort + offset) % ports.inputCount;
+            auto* input = GetActiveConveyorAt(map, GetAdjacentPosition(building->position, ports.inputs[inputIndex]));
+            if (!input || input->nextBuildingId != building->id || input->itemCount == 0) {
+                continue;
+            }
+            const auto& front = input->items[input->itemCount - 1];
+            if (front.progress < CONVEYOR_PROGRESS_PER_TILE) {
+                continue;
+            }
+
+            for (int outputOffset = 0; outputOffset < ports.outputCount; ++outputOffset) {
+                const int outputIndex = (junction.nextPort + outputOffset) % ports.outputCount;
+                auto* output = GetActiveConveyorAt(map, GetAdjacentPosition(building->position, ports.outputs[outputIndex]));
+                if (!output || output->previousBuildingId != building->id) {
+                    continue;
+                }
+                if (Systems::ConveyorSystem::PushItem(*output, front.item)) {
+                    RemoveFrontItem(*input);
+                    junction.nextPort = ports.inputCount == 2 ? 1 - inputIndex : 1 - outputIndex;
+                    return;
+                }
+            }
+            return;
         }
     }
 
@@ -169,18 +216,8 @@ namespace Systems::ConveyorSystem {
         for (int offset = 0; offset < portCount; ++offset) {
             const int index = (nextPort + offset) % portCount;
             const auto port = GetOutputPort(building, index);
-            const auto* tile = MapSystem::GetTile(map, port.beltTile);
-            if (!tile || tile->buildingId == BuildingSystem::INVALID_BUILDING_ID) {
-                continue;
-            }
-
-            const auto* belt = BuildingSystem::GetBuilding(map, tile->buildingId);
-            if (!belt || belt->state != BuildingState::ACTIVE || belt->conveyorIndex < 0) {
-                continue;
-            }
-
-            auto& conveyor = map.conveyors[belt->conveyorIndex];
-            if (conveyor.inputDirection == port.beltInput && PushItem(conveyor, item)) {
+            auto* conveyor = GetActiveConveyorAt(map, port.beltTile);
+            if (conveyor && conveyor->inputDirection == port.beltInput && PushItem(*conveyor, item)) {
                 nextPort = (index + 1) % portCount;
                 return true;
             }
@@ -195,6 +232,9 @@ namespace Systems::ConveyorSystem {
 
         for (int i = 0; i < map.conveyorCount; ++i) {
             ProcessTransfers(map.conveyors[i], map);
+        }
+        for (int i = 0; i < map.junctionCount; ++i) {
+            ProcessJunction(map, map.junctions[i]);
         }
     }
 
