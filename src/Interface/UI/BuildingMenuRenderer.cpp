@@ -69,30 +69,18 @@ namespace Interface::UI::BuildingMenuRenderer {
             LIGHTGRAY
         );
 
-        // TODO:
-        // Replace the hardcoded logistics tab with a dynamic category system.
-
-        const Rectangle logisticsTab = {
-            menu.panelBounds.x + 20,
-            menu.panelBounds.y + 10,
-            80,
-            30
-        };
-
-        const Color tabColor =
-            menu.activeCategory == Data::UIData::BuildingCategory::LOGISTICS
-            ? GRAY
-            : DARKBLUE;
-
-        DrawRectangleRec(logisticsTab, tabColor);
-
-        DrawText(
-            "Logistics",
-            static_cast<int>(logisticsTab.x + 10),
-            static_cast<int>(logisticsTab.y + 10),
-            SMALL_FONT_SIZE,
-            WHITE
-        );
+        for (const auto& tab : Data::UIData::BuildingMenuTabs) {
+            const auto bounds = tab.GetBounds(menu.panelBounds);
+            const Color tabColor = menu.activeCategory == tab.category ? GRAY : DARKBLUE;
+            DrawRectangleRec(bounds, tabColor);
+            DrawText(
+                tab.label,
+                static_cast<int>(bounds.x + 10),
+                static_cast<int>(bounds.y + 10),
+                SMALL_FONT_SIZE,
+                WHITE
+            );
+        }
 
         // Building Buttons
 

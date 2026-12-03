@@ -103,6 +103,17 @@ namespace {
 
 namespace Systems::InteractionSystem {
 
+    bool CanBuildAt(
+        const Data::EntityData::Player& player,
+        Data::WorldData::Map& map,
+        Data::WorldData::BuildingType type,
+        Data::CoreData::Vector2Int position) {
+
+        const auto playerTile = MapSystem::PixelToTile(player.position.x, player.position.y);
+        return IsWithinInteractionRange(playerTile, position, BUILD_RANGE) &&
+            BuildingSystem::CanPlaceBuilding(map, Data::WorldData::GetBuildingDefinition(type), position);
+    }
+
     void ExecuteActionOnServer(
         Data::EntityData::Player& player,
         Data::WorldData::Map& map,
@@ -185,12 +196,7 @@ namespace Systems::InteractionSystem {
 
             case Data::EntityData::ActionType::BUILD: {
 
-                if (!IsWithinInteractionRange(playerTile, targetTile, BUILD_RANGE)) {
-                    return;
-                }
-
-                if (tile->buildingId != -1) {
-                    std::cout << "A building already exists here." << std::endl;
+                if (!CanBuildAt(player, map, action.buildType, targetTile)) {
                     return;
                 }
 

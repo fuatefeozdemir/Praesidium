@@ -32,12 +32,13 @@ namespace {
 
     Data::WorldData::ItemType FindOre(
         Data::WorldData::Map& map,
-        const Data::WorldData::Building& building) {
+        Data::CoreData::Vector2Int position,
+        Data::CoreData::Vector2Int size) {
 
-        for (int y = 0; y < building.size.y; ++y) {
-            for (int x = 0; x < building.size.x; ++x) {
+        for (int y = 0; y < size.y; ++y) {
+            for (int x = 0; x < size.x; ++x) {
                 const auto* tile = Systems::MapSystem::GetTile(
-                    map, {building.position.x + x, building.position.y + y});
+                    map, {position.x + x, position.y + y});
                 if (tile && tile->ore != Data::WorldData::ItemType::NONE) {
                     return tile->ore;
                 }
@@ -165,6 +166,17 @@ namespace Systems::BuildingSystem {
         const Data::WorldData::BuildingDefinition* definition,
         Data::CoreData::Vector2Int position) {
 
+        if (!definition) return false;
+        if (map.buildingCount >= Data::WorldData::MAX_BUILDINGS) return false;
+        if (definition->hasHealth && map.healthCount >= Data::WorldData::MAX_BUILDINGS) return false;
+        if (definition->hasInventory && map.inventoryCount >= Data::WorldData::MAX_INVENTORIES) return false;
+        if (definition->hasProduction && map.productionCount >= Data::WorldData::MAX_PRODUCTIONS) return false;
+        if (definition->hasExtractor && map.extractorCount >= Data::WorldData::MAX_EXTRACTORS) return false;
+        if (definition->hasPowerProducer && map.powerProducerCount >= Data::WorldData::MAX_POWER_COMPONENTS) return false;
+        if (definition->hasPowerConsumer && map.powerConsumerCount >= Data::WorldData::MAX_POWER_COMPONENTS) return false;
+        if (definition->hasConveyor && map.conveyorCount >= Data::WorldData::MAX_CONVEYORS) return false;
+        if (definition->hasSplitter && map.splitterCount >= Data::WorldData::MAX_SPLITTERS) return false;
+
         for (int y = 0; y < definition->defaultSize.y; ++y) {
 
             for (int x = 0; x < definition->defaultSize.x; ++x) {
@@ -188,7 +200,8 @@ namespace Systems::BuildingSystem {
             }
         }
 
-        return true;
+        return definition->type != Data::WorldData::BuildingType::MINER ||
+            FindOre(map, position, definition->defaultSize) != Data::WorldData::ItemType::NONE;
     }
 
     Data::WorldData::BuildingId CreateBuilding(
@@ -199,18 +212,7 @@ namespace Systems::BuildingSystem {
 
         const auto* definition = Data::WorldData::GetBuildingDefinition(type);
 
-        if (!definition) return INVALID_BUILDING_ID;
         if (!CanPlaceBuilding(map, definition, position)) return INVALID_BUILDING_ID;
-
-        if (map.buildingCount >= Data::WorldData::MAX_BUILDINGS) return INVALID_BUILDING_ID;
-        if (definition->hasHealth && map.healthCount >= Data::WorldData::MAX_BUILDINGS) return INVALID_BUILDING_ID;
-        if (definition->hasInventory && map.inventoryCount >= Data::WorldData::MAX_INVENTORIES) return INVALID_BUILDING_ID;
-        if (definition->hasProduction && map.productionCount >= Data::WorldData::MAX_PRODUCTIONS) return INVALID_BUILDING_ID;
-        if (definition->hasExtractor && map.extractorCount >= Data::WorldData::MAX_EXTRACTORS) return INVALID_BUILDING_ID;
-        if (definition->hasPowerProducer && map.powerProducerCount >= Data::WorldData::MAX_POWER_COMPONENTS) return INVALID_BUILDING_ID;
-        if (definition->hasPowerConsumer && map.powerConsumerCount >= Data::WorldData::MAX_POWER_COMPONENTS) return INVALID_BUILDING_ID;
-        if (definition->hasConveyor && map.conveyorCount >= Data::WorldData::MAX_CONVEYORS) return INVALID_BUILDING_ID;
-        if (definition->hasSplitter && map.splitterCount >= Data::WorldData::MAX_SPLITTERS) return INVALID_BUILDING_ID;
 
         const Data::WorldData::BuildingId newId = map.nextBuildingId++;
         const int buildingIndex = map.buildingCount++;
@@ -260,7 +262,7 @@ namespace Systems::BuildingSystem {
             const int componentIndex = map.extractorCount++;
             map.extractors[componentIndex] = {
                 .buildingId = newId,
-                .targetOre = FindOre(map, newBuilding),
+                .targetOre = FindOre(map, position, definition->defaultSize),
                 .ticksPerMine = MINER_TICKS_PER_ORE
             };
             newBuilding.extractorIndex = componentIndex;

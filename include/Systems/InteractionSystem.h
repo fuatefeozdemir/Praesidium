@@ -6,6 +6,13 @@
 
 namespace Systems::InteractionSystem {
 
+    bool CanBuildAt(
+        const Data::EntityData::Player& player,
+        Data::WorldData::Map& map,
+        Data::WorldData::BuildingType type,
+        Data::CoreData::Vector2Int position
+    );
+
     void ExecuteActionOnServer(
         Data::EntityData::Player& player,
         Data::WorldData::Map& map,

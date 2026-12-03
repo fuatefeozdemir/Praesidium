@@ -1,12 +1,13 @@
 #include "../../../include/Interface/World/MapRenderer.h"
 
 #include "raylib.h"
+#include "../../../include/Engine/Config/WorldConfig.h"
 
 #include "../../../include/Systems/ChunkSystem.h"
 
 namespace {
 
-    constexpr float TILE_SIZE_PIXELS = 32.0f;
+    constexpr float TILE_SIZE_PIXELS = Engine::Config::TILE_SIZE;
 
     void DrawFloor(
         const Data::WorldData::Tile& tile,
@@ -184,6 +185,24 @@ namespace {
 } // namespace
 
 namespace Interface::World::MapRenderer {
+
+    void DrawBuildingPlacementPreview(const Data::UIData::BuildingMenuState& menu) {
+        const auto& preview = menu.buildingPreview;
+        const auto* definition = Data::WorldData::GetBuildingDefinition(menu.selectedBuilding);
+        if (!preview.isVisible || !definition) {
+            return;
+        }
+
+        const Rectangle bounds{
+            preview.tile.x * TILE_SIZE_PIXELS,
+            preview.tile.y * TILE_SIZE_PIXELS,
+            definition->defaultSize.x * TILE_SIZE_PIXELS,
+            definition->defaultSize.y * TILE_SIZE_PIXELS
+        };
+        const Color color = preview.canPlace ? GREEN : RED;
+        DrawRectangleRec(bounds, Fade(color, 0.35f));
+        DrawRectangleLinesEx(bounds, 2.0f, color);
+    }
 
     void Draw(const Data::WorldData::Map& map) {
 

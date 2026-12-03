@@ -26,16 +26,11 @@ namespace {
         return true;
     }
 
-    void TrySendOutput(Map& map, const Building& building, InventoryComponent& inventory) {
-        auto* conveyor = Systems::ConveyorSystem::GetOutputConveyor(map, building);
-        if (!conveyor) {
-            return;
-        }
-
+    void TrySendOutput(Map& map, const Building& building, InventoryComponent& inventory, int& nextPort) {
         for (int index = 1; index < static_cast<int>(ItemType::MAX_ITEM_COUNT); ++index) {
             auto& count = inventory.outputItems[index];
             if (count > 0) {
-                if (Systems::ConveyorSystem::PushItem(*conveyor, {static_cast<ItemType>(index)})) {
+                if (Systems::ConveyorSystem::PushMachineOutput(map, building, {static_cast<ItemType>(index)}, nextPort)) {
                     --count;
                 }
                 return;
@@ -58,7 +53,7 @@ namespace Systems::ProductionSystem {
 
             auto& inventory = map.inventories[building->inventoryIndex];
             if (HasPendingOutput(inventory)) {
-                TrySendOutput(map, *building, inventory);
+                TrySendOutput(map, *building, inventory, production.nextOutputPort);
                 continue;
             }
 
@@ -78,7 +73,7 @@ namespace Systems::ProductionSystem {
             }
             production.currentTick = 0;
             production.isProducing = false;
-            TrySendOutput(map, *building, inventory);
+            TrySendOutput(map, *building, inventory, production.nextOutputPort);
         }
     }
 

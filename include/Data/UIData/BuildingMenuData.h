@@ -19,6 +19,22 @@ namespace Data::UIData {
         DEFENSE
     };
 
+    struct BuildingMenuTab {
+        BuildingCategory category;
+        const char* label;
+        float offsetX;
+
+        constexpr Rectangle GetBounds(Rectangle panel) const {
+            return {panel.x + offsetX, panel.y + 10.0f, 80.0f, 30.0f};
+        }
+    };
+
+    inline constexpr BuildingMenuTab BuildingMenuTabs[] = {
+        {BuildingCategory::EXTRACTION, "Mining", 20.0f},
+        {BuildingCategory::LOGISTICS, "Logistics", 108.0f},
+        {BuildingCategory::PRODUCTION, "Production", 196.0f}
+    };
+
     struct BuildingMenuItem {
         Data::WorldData::BuildingType type = Data::WorldData::BuildingType::NONE;
 
@@ -44,12 +60,20 @@ namespace Data::UIData {
         Data::WorldData::Direction direction = Data::WorldData::Direction::NORTH;
     };
 
+    struct BuildingPlacementPreview {
+        Data::CoreData::Vector2Int tile{};
+        bool isVisible = false;
+        bool canPlace = false;
+    };
+
     struct BuildingMenuState {
         bool isOpen = false;
+        bool isCancelingPlacement = false;
 
         BuildingCategory activeCategory = BuildingCategory::LOGISTICS;
         Data::WorldData::BuildingType selectedBuilding = Data::WorldData::BuildingType::NONE;
         ConveyorPlacementPreview conveyorPreview;
+        BuildingPlacementPreview buildingPreview;
 
         // Main panel bounds
         Rectangle panelBounds = {20.0f, 20.0f, 350.0f, 500.0f};

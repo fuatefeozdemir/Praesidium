@@ -74,6 +74,7 @@ namespace Engine::Core {
             context->buildingMenu
         );
         Interface::World::PlayerRenderer::Draw(context->player);
+        Interface::World::MapRenderer::DrawBuildingPlacementPreview(context->buildingMenu);
 
         Systems::CameraSystem::EndWorldDrawing();
 

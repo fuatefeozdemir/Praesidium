@@ -26,8 +26,7 @@ namespace Systems::ExtractorSystem {
                 }
             }
 
-            auto* conveyor = ConveyorSystem::GetOutputConveyor(map, *miner);
-            if (conveyor && ConveyorSystem::PushItem(*conveyor, {extractor.targetOre})) {
+            if (ConveyorSystem::PushMachineOutput(map, *miner, {extractor.targetOre}, extractor.nextOutputPort)) {
                 extractor.currentTick = 0;
             }
         }

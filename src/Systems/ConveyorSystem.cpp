@@ -7,6 +7,32 @@ namespace {
 
     using namespace Data::WorldData;
 
+    struct OutputPort {
+        Data::CoreData::Vector2Int beltTile;
+        Direction beltInput;
+    };
+
+    OutputPort GetOutputPort(const Building& building, int index) {
+        const auto [left, top] = building.position;
+        const auto [width, height] = building.size;
+        const int right = left + width - 1;
+        const int bottom = top + height - 1;
+
+        // Visit the perimeter clockwise, starting at the north-west edge.
+        if (index < width) {
+            return {{left + index, top - 1}, Direction::SOUTH};
+        }
+        index -= width;
+        if (index < height) {
+            return {{right + 1, top + index}, Direction::WEST};
+        }
+        index -= height;
+        if (index < width) {
+            return {{right - index, bottom + 1}, Direction::NORTH};
+        }
+        return {{left - 1, bottom - (index - width)}, Direction::EAST};
+    }
+
     bool TryInjectItem(ConveyorComponent& conveyor, const Item& item, uint16_t carryOverProgress) {
         if (!Systems::ConveyorSystem::CanAcceptItem(conveyor)) {
             return false;
@@ -138,26 +164,28 @@ namespace Systems::ConveyorSystem {
 
     using namespace Data::WorldData;
 
-    ConveyorComponent* GetOutputConveyor(Map& map, const Building& building) {
-        auto edge = building.position;
-        if (building.direction == Direction::EAST) {
-            edge.x += building.size.x - 1;
-        } else if (building.direction == Direction::SOUTH) {
-            edge.y += building.size.y - 1;
-        }
+    bool PushMachineOutput(Map& map, const Building& building, const Item& item, int& nextPort) {
+        const int portCount = 2 * (building.size.x + building.size.y);
+        for (int offset = 0; offset < portCount; ++offset) {
+            const int index = (nextPort + offset) % portCount;
+            const auto port = GetOutputPort(building, index);
+            const auto* tile = MapSystem::GetTile(map, port.beltTile);
+            if (!tile || tile->buildingId == BuildingSystem::INVALID_BUILDING_ID) {
+                continue;
+            }
 
-        const auto* tile = MapSystem::GetTile(map, GetAdjacentPosition(edge, building.direction));
-        if (!tile || tile->buildingId == BuildingSystem::INVALID_BUILDING_ID) {
-            return nullptr;
-        }
+            const auto* belt = BuildingSystem::GetBuilding(map, tile->buildingId);
+            if (!belt || belt->state != BuildingState::ACTIVE || belt->conveyorIndex < 0) {
+                continue;
+            }
 
-        const auto* belt = BuildingSystem::GetBuilding(map, tile->buildingId);
-        if (!belt || belt->state != BuildingState::ACTIVE || belt->conveyorIndex < 0) {
-            return nullptr;
+            auto& conveyor = map.conveyors[belt->conveyorIndex];
+            if (conveyor.inputDirection == port.beltInput && PushItem(conveyor, item)) {
+                nextPort = (index + 1) % portCount;
+                return true;
+            }
         }
-
-        auto& conveyor = map.conveyors[belt->conveyorIndex];
-        return conveyor.inputDirection == GetOppositeDirection(building.direction) ? &conveyor : nullptr;
+        return false;
     }
 
     void Update(Map& map) {

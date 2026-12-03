@@ -144,6 +144,7 @@ namespace Data::WorldData {
         int currentRecipeId = -1;
         int currentTick = 0;
         bool isProducing = false;
+        int nextOutputPort = 0;
     };
 
     struct ExtractorComponent {
@@ -151,6 +152,7 @@ namespace Data::WorldData {
         ItemType targetOre = ItemType::NONE;
         int ticksPerMine = 0;
         int currentTick = 0;
+        int nextOutputPort = 0;
     };
 
     struct PowerProducerComponent {

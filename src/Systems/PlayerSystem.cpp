@@ -45,6 +45,8 @@ namespace Systems::PlayerSystem {
         auto& map = context->worldMap;
         auto* uiState = &context->buildingMenu;
         auto* conveyorPreview = &uiState->conveyorPreview;
+        auto& buildingPreview = uiState->buildingPreview;
+        buildingPreview.isVisible = false;
 
         bool isMoving = false;
         const int moveStep = player.speed / TICKS_PER_SECOND;
@@ -102,6 +104,15 @@ namespace Systems::PlayerSystem {
 
         if (!isBuildMode) {
             conveyorPreview->isActive = false;
+        }
+
+        if (isBuildMode && uiState->selectedBuilding != Data::WorldData::BuildingType::CONVEYOR_BELT) {
+            buildingPreview = {
+                .tile = requestedAction.targetPos,
+                .isVisible = true,
+                .canPlace = Systems::InteractionSystem::CanBuildAt(
+                    player, map, uiState->selectedBuilding, requestedAction.targetPos)
+            };
         }
 
         if (isBuildMode &&
@@ -210,6 +221,10 @@ namespace Systems::PlayerSystem {
             map,
             requestedAction
         );
+        if (buildingPreview.isVisible) {
+            buildingPreview.canPlace = Systems::InteractionSystem::CanBuildAt(
+                player, map, uiState->selectedBuilding, requestedAction.targetPos);
+        }
     }
 
 } // namespace Systems::PlayerSystem

@@ -5,8 +5,6 @@
 namespace {
 
     constexpr float PANEL_PADDING = 20.0f;
-    constexpr float TAB_WIDTH = 80.0f;
-    constexpr float TAB_HEIGHT = 30.0f;
 
     constexpr float ITEM_WIDTH = 200.0f;
     constexpr float ITEM_HEIGHT = 40.0f;
@@ -19,37 +17,40 @@ namespace {
 namespace Systems::BuildingMenuSystem {
 
     void LoadCategoryItems(Data::UIData::BuildingMenuState* state) {
+        using namespace Data::UIData;
+        using namespace Data::WorldData;
 
         state->currentCategoryItems.clear();
+        BuildingMenuItem item{};
 
         switch (state->activeCategory) {
-
-            case Data::UIData::BuildingCategory::LOGISTICS: {
-
-                Data::UIData::BuildingMenuItem conveyor{};
-
-                conveyor.type = Data::WorldData::BuildingType::CONVEYOR_BELT;
-                conveyor.name = "Konveyor";
-                conveyor.description = "Esyalari tasir.";
-
-                conveyor.cost[Data::WorldData::ItemType::IRON_ORE] = 2;
-
-                conveyor.bounds = {
-                    state->panelBounds.x + PANEL_PADDING,
-                    state->panelBounds.y + ITEM_OFFSET_Y,
-                    ITEM_WIDTH,
-                    ITEM_HEIGHT
-                };
-
-                state->currentCategoryItems.push_back(conveyor);
-
+            case BuildingCategory::EXTRACTION:
+                item.type = BuildingType::MINER;
+                item.name = "Kazici";
+                item.description = "Damar uzerinden cevher cikarir.";
                 break;
-            }
-
+            case BuildingCategory::LOGISTICS:
+                item.type = BuildingType::CONVEYOR_BELT;
+                item.name = "Konveyor";
+                item.description = "Esyalari tasir.";
+                item.cost[ItemType::IRON_ORE] = 2;
+                break;
+            case BuildingCategory::PRODUCTION:
+                item.type = BuildingType::FURNACE;
+                item.name = "Firin";
+                item.description = "Demir cevherini kulceye donusturur.";
+                break;
             default:
-                // TODO: Load items for the remaining building categories.
-                break;
+                return;
         }
+
+        item.bounds = {
+            state->panelBounds.x + PANEL_PADDING,
+            state->panelBounds.y + ITEM_OFFSET_Y,
+            ITEM_WIDTH,
+            ITEM_HEIGHT
+        };
+        state->currentCategoryItems.push_back(item);
     }
 
     bool Update(Data::UIData::BuildingMenuState* state) {
@@ -78,8 +79,16 @@ namespace Systems::BuildingMenuSystem {
             return true;
         }
 
-        if (IsMouseButtonPressed(MOUSE_RIGHT_BUTTON)) {
+        if (!IsMouseButtonDown(MOUSE_RIGHT_BUTTON)) {
+            state->isCancelingPlacement = false;
+        }
+        if (IsMouseButtonPressed(MOUSE_RIGHT_BUTTON) &&
+            state->selectedBuilding != Data::WorldData::BuildingType::NONE) {
             state->selectedBuilding = Data::WorldData::BuildingType::NONE;
+            state->isCancelingPlacement = true;
+        }
+        if (state->isCancelingPlacement) {
+            return true;
         }
 
         if (!state->isOpen) {
@@ -94,18 +103,12 @@ namespace Systems::BuildingMenuSystem {
             return true;
         }
 
-        const Rectangle logisticsTab = {
-            state->panelBounds.x + PANEL_PADDING,
-            state->panelBounds.y + 10.0f,
-            TAB_WIDTH,
-            TAB_HEIGHT
-        };
-
-        if (CheckCollisionPointRec(mousePosition, logisticsTab) &&
-            state->activeCategory != Data::UIData::BuildingCategory::LOGISTICS) {
-
-            state->activeCategory = Data::UIData::BuildingCategory::LOGISTICS;
-            LoadCategoryItems(state);
+        for (const auto& tab : Data::UIData::BuildingMenuTabs) {
+            if (CheckCollisionPointRec(mousePosition, tab.GetBounds(state->panelBounds))) {
+                state->activeCategory = tab.category;
+                LoadCategoryItems(state);
+                return true;
+            }
         }
 
         for (const auto& item : state->currentCategoryItems) {
