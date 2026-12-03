@@ -130,6 +130,7 @@ namespace Systems::MapSystem {
         map.extractorCount = 0;
         map.powerProducerCount = 0;
         map.powerConsumerCount = 0;
+        map.powerGrid = {};
         map.conveyorCount = 0;
         map.junctionCount = 0;
     }

@@ -57,7 +57,11 @@ namespace Systems::BuildingMenuSystem {
                 break;
             case BuildingCategory::POWER:
                 addItem({.type = BuildingType::COAL_GENERATOR, .name = "Komur Jeneratoru",
-                         .description = "Komur yakarak yakindaki makinelere enerji verir."});
+                         .description = "Komur yakarak elektrik sebekesine guc verir."});
+                addItem({.type = BuildingType::POWER_POLE, .name = "Elektrik Diregi",
+                         .description = "Kablolari birbirine baglar."});
+                addItem({.name = "Kablo", .description = "Iki baglanti noktasi arasina kablo ceker.",
+                         .isCableTool = true});
                 break;
             default:
                 break;
@@ -67,6 +71,9 @@ namespace Systems::BuildingMenuSystem {
     bool Update(Data::UIData::BuildingMenuState* state) {
 
         const Vector2 mousePosition = GetMousePosition();
+        if (!IsMouseButtonDown(MOUSE_LEFT_BUTTON)) {
+            state->isMenuClickConsumed = false;
+        }
 
         state->toggleButtonBounds.x =
             static_cast<float>(GetScreenWidth()) -
@@ -81,10 +88,12 @@ namespace Systems::BuildingMenuSystem {
         if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON) &&
             CheckCollisionPointRec(mousePosition, state->toggleButtonBounds)) {
 
-            state->isOpen = !state->isOpen;
-
-            if (state->isOpen) {
-                LoadCategoryItems(state);
+            if (!state->isMenuClickConsumed) {
+                state->isMenuClickConsumed = true;
+                state->isOpen = !state->isOpen;
+                if (state->isOpen) {
+                    LoadCategoryItems(state);
+                }
             }
 
             return true;
@@ -94,8 +103,9 @@ namespace Systems::BuildingMenuSystem {
             state->isCancelingPlacement = false;
         }
         if (IsMouseButtonPressed(MOUSE_RIGHT_BUTTON) &&
-            state->selectedBuilding != Data::WorldData::BuildingType::NONE) {
+            (state->selectedBuilding != Data::WorldData::BuildingType::NONE || state->wiring.isSelected)) {
             state->selectedBuilding = Data::WorldData::BuildingType::NONE;
+            state->wiring = {};
             state->isCancelingPlacement = true;
         }
         if (state->isCancelingPlacement) {
@@ -110,9 +120,10 @@ namespace Systems::BuildingMenuSystem {
             return false;
         }
 
-        if (!IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+        if (!IsMouseButtonPressed(MOUSE_LEFT_BUTTON) || state->isMenuClickConsumed) {
             return true;
         }
+        state->isMenuClickConsumed = true;
 
         for (const auto& tab : Data::UIData::BuildingMenuTabs) {
             if (CheckCollisionPointRec(mousePosition, tab.GetBounds(state->panelBounds))) {
@@ -129,6 +140,7 @@ namespace Systems::BuildingMenuSystem {
             }
 
             state->selectedBuilding = item.type;
+            state->wiring = {.isSelected = item.isCableTool, .clickConsumed = item.isCableTool};
             break;
         }
 

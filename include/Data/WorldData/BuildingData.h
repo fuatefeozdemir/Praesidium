@@ -20,7 +20,8 @@ namespace Data::WorldData {
         COAL_GENERATOR,
         MERGER,
         STORAGE,
-        BURNER_FURNACE
+        BURNER_FURNACE,
+        POWER_POLE
         // TODO: Expand with additional buildings.
     };
 
@@ -185,6 +186,13 @@ namespace Data::WorldData {
                 .fuelCapacity = {ItemType::COAL, 8},
                 .fuelPerBatch = 1
             }
+        },
+        {
+            .type = BuildingType::POWER_POLE,
+            .defaultSize = {1, 1},
+            .baseHealth = 100,
+            .maxTier = 1,
+            .hasHealth = true
         }
     };
 

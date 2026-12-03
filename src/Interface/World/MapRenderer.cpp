@@ -6,12 +6,18 @@
 #include "../../../include/Engine/Config/WorldConfig.h"
 
 #include "../../../include/Systems/ChunkSystem.h"
+#include "../../../include/Systems/BuildingSystem.h"
 #include "../../../include/Systems/InteractionSystem.h"
 #include "../../../include/Systems/PowerSystem.h"
 
 namespace {
 
     constexpr float TILE_SIZE_PIXELS = Engine::Config::TILE_SIZE;
+
+    Vector2 GetBuildingCenter(const Data::WorldData::Building& building) {
+        return {(building.position.x + building.size.x * 0.5f) * TILE_SIZE_PIXELS,
+                (building.position.y + building.size.y * 0.5f) * TILE_SIZE_PIXELS};
+    }
 
     void DrawJunctionPort(Vector2 center, Data::WorldData::Direction side, bool isOutput) {
         const auto step = GetAdjacentPosition({0, 0}, side);
@@ -165,6 +171,9 @@ namespace {
             case Data::WorldData::BuildingType::COAL_GENERATOR:
                 color = map.powerProducers[building.powerProducerIndex].isActive ? BROWN : DARKGRAY;
                 break;
+            case Data::WorldData::BuildingType::POWER_POLE:
+                color = DARKGRAY;
+                break;
 
             case Data::WorldData::BuildingType::CONVEYOR_BELT:
                 color = GREEN;
@@ -192,6 +201,8 @@ namespace {
         );
         if (IsConveyorJunction(building.type)) {
             DrawJunctionPorts({posX, posY, width, height}, building.type, building.direction);
+        } else if (building.type == Data::WorldData::BuildingType::POWER_POLE) {
+            DrawCircleV(GetBuildingCenter(building), 5.0f, GOLD);
         }
         if (!Systems::PowerSystem::HasPower(map, building)) {
             constexpr int fontSize = 10;
@@ -275,6 +286,38 @@ namespace {
 
 namespace Interface::World::MapRenderer {
 
+    void DrawPowerCables(const Data::WorldData::Map& map, const Data::UIData::PowerWiringState& wiring) {
+        namespace Buildings = Systems::BuildingSystem;
+        for (const auto& cable : map.powerGrid.cables) {
+            const auto* from = Buildings::GetBuilding(map, cable.first);
+            const auto* to = Buildings::GetBuilding(map, cable.second);
+            if (from && to) {
+                const auto start = GetBuildingCenter(*from);
+                const auto end = GetBuildingCenter(*to);
+                DrawLineEx(start, end, 4.0f, BLACK);
+                DrawLineEx(start, end, 2.0f, GOLD);
+            }
+        }
+
+        if (!wiring.isSelected) {
+            return;
+        }
+        const auto* source = Buildings::GetBuilding(map, wiring.startId);
+        const auto* target = Buildings::GetBuilding(map, wiring.hoverId);
+        if (source) {
+            const auto center = GetBuildingCenter(*source);
+            DrawCircleLines(static_cast<int>(center.x), static_cast<int>(center.y), 8.0f, SKYBLUE);
+        }
+        if (target && target != source) {
+            const auto center = GetBuildingCenter(*target);
+            const Color color = !source || wiring.canToggle ? LIME : RED;
+            DrawCircleLines(static_cast<int>(center.x), static_cast<int>(center.y), 8.0f, color);
+            if (source) {
+                DrawLineEx(GetBuildingCenter(*source), center, 3.0f, color);
+            }
+        }
+    }
+
     void DrawStorageTooltip(const Systems::StorageSystem::StorageSummary& summary, Vector2 cursor) {
         if (summary.capacity <= 0) {
             return;
@@ -343,10 +386,30 @@ namespace Interface::World::MapRenderer {
         const char* controls = "E: Yukle   F: Kulceyi al";
         if (isBuildMode) {
             controls = "Insaat modunu kapat";
-        } else if (!Systems::InteractionSystem::CanReachBurnerFurnace(player, furnace)) {
+        } else if (!Systems::InteractionSystem::CanReachByHand(player, furnace.position)) {
             controls = "Firinla etkilesmek icin yaklas";
         }
         DrawText(controls, x + 10, y + 110, fontSize, GOLD);
+    }
+
+    void DrawGeneratorTooltip(const Data::WorldData::Map& map, const Data::WorldData::Building& generator,
+                              Vector2 cursor, bool canReach, bool isBuildMode) {
+        constexpr int width = 252;
+        constexpr int height = 72;
+        constexpr int fontSize = 14;
+        const auto [x, y] = GetTooltipPosition(cursor, width, height);
+        const auto& fuel = GetBuildingDefinition(generator.type)->conveyorInputCapacity;
+        const int coal = map.inventories[generator.inventoryIndex].items[static_cast<int>(fuel.type)];
+        DrawRectangle(x, y, width, height, Color{34, 27, 23, 245});
+        DrawText("Komur Jeneratoru", x + 10, y + 9, fontSize, RAYWHITE);
+        DrawText(TextFormat("Komur: %d/%d", coal, fuel.amount), x + 10, y + 28, fontSize, RAYWHITE);
+        const char* controls = "E: Komur yukle";
+        if (isBuildMode) {
+            controls = "Insaat modunu kapat";
+        } else if (!canReach) {
+            controls = "Yakit yuklemek icin yaklas";
+        }
+        DrawText(controls, x + 10, y + 49, fontSize, GOLD);
     }
 
     void DrawBuildingPlacementPreview(const Data::UIData::BuildingMenuState& menu) {

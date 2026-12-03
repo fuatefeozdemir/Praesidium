@@ -9,6 +9,7 @@
 #include "../../../include/Systems/CameraSystem.h"
 #include "../../../include/Systems/MapSystem.h"
 #include "../../../include/Systems/ChunkSystem.h"
+#include "../../../include/Systems/PowerSystem.h"
 
 #include "raylib.h"
 
@@ -35,7 +36,8 @@ namespace Engine::Core::Application {
             }
         }
 
-        void SetUpDemoPower(Data::WorldData::Map& map, Data::CoreData::Vector2Int position) {
+        void SetUpDemoPower(Data::WorldData::Map& map, Data::CoreData::Vector2Int position,
+                            Data::WorldData::BuildingId generatorPole, Data::WorldData::BuildingId minerPole) {
             using namespace Data::WorldData;
             namespace Buildings = Systems::BuildingSystem;
 
@@ -50,31 +52,41 @@ namespace Engine::Core::Application {
             map.inventories[generator->inventoryIndex].items[static_cast<int>(ItemType::COAL)] = 1;
             const Data::CoreData::Vector2Int deposit{position.x - 2, position.y + 4};
             FillDemoOrePatch(map, deposit, ItemType::COAL);
-            Buildings::CreateBuilding(map, BuildingType::MINER, deposit, Direction::NORTH);
+            const auto miner = Buildings::CreateBuilding(map, BuildingType::MINER, deposit, Direction::NORTH);
             Buildings::CreateBuilding(map, BuildingType::CONVEYOR_BELT,
                                       {position.x - 1, position.y + 3}, Direction::NORTH);
             const auto turn = Buildings::CreateBuilding(map, BuildingType::CONVEYOR_BELT,
                                                         {position.x - 1, position.y + 2}, Direction::EAST);
             Buildings::SetConveyorDirections(map, turn, Direction::SOUTH, Direction::EAST);
+            Systems::PowerSystem::ToggleCable(map, generatorId, generatorPole);
+            Systems::PowerSystem::ToggleCable(map, minerPole, miner);
         }
 
         void SetUpMiningDemo(Data::CoreData::GameContext& context) {
             using namespace Data::WorldData;
+            namespace Buildings = Systems::BuildingSystem;
 
             auto& map = context.worldMap;
             const auto spawn = Systems::MapSystem::PixelToTile(
                 context.player.position.x, context.player.position.y);
             const Data::CoreData::Vector2Int deposit{spawn.x + 2, spawn.y};
 
-            SetUpDemoPower(map, {spawn.x - 3, spawn.y - 5});
+            const auto northPole = Buildings::CreateBuilding(
+                map, BuildingType::POWER_POLE, {spawn.x, spawn.y - 3}, Direction::NORTH);
+            const auto southPole = Buildings::CreateBuilding(
+                map, BuildingType::POWER_POLE, {spawn.x, spawn.y - 1}, Direction::NORTH);
+            Systems::PowerSystem::ToggleCable(map, northPole, southPole);
+            SetUpDemoPower(map, {spawn.x - 3, spawn.y - 5}, northPole, southPole);
             FillDemoOrePatch(map, deposit, ItemType::IRON_ORE);
-            Systems::BuildingSystem::CreateBuilding(map, BuildingType::MINER, deposit, Direction::NORTH);
+            const auto ironMiner = Buildings::CreateBuilding(map, BuildingType::MINER, deposit, Direction::NORTH);
             for (int y = 1; y <= 3; ++y) {
                 Systems::BuildingSystem::CreateBuilding(
                     map, BuildingType::CONVEYOR_BELT, {deposit.x, deposit.y - y}, Direction::NORTH);
             }
-            Systems::BuildingSystem::CreateBuilding(
+            const auto furnace = Buildings::CreateBuilding(
                 map, BuildingType::FURNACE, {deposit.x, deposit.y - 5}, Direction::NORTH);
+            Systems::PowerSystem::ToggleCable(map, southPole, ironMiner);
+            Systems::PowerSystem::ToggleCable(map, northPole, furnace);
             for (int y = 6; y <= 8; ++y) {
                 Systems::BuildingSystem::CreateBuilding(
                     map, BuildingType::CONVEYOR_BELT, {deposit.x, deposit.y - y}, Direction::NORTH);

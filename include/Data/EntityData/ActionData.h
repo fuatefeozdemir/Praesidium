@@ -13,8 +13,9 @@ namespace Data::EntityData {
         BUILD,
         PLACE_CONVEYOR_LINE,
         DEMOLISH,
-        LOAD_BURNER_FURNACE,
-        TAKE_BURNER_OUTPUT
+        LOAD_BUILDING_INPUTS,
+        TAKE_BURNER_OUTPUT,
+        TOGGLE_POWER_CABLE
     };
 
     struct PlayerAction {
@@ -34,6 +35,7 @@ namespace Data::EntityData {
 
         // For a conveyor route, this picks the first axis or the single tile's output.
         Data::WorldData::Direction direction = Data::WorldData::Direction::NORTH;
+        Data::WorldData::BuildingId cableStartId = -1;
     };
 
     struct PlannedConveyorTile {

@@ -8,9 +8,11 @@
 #include "../../include/Data/WorldData/MapData.h"
 #include "../../include/Engine/Config/WorldConfig.h"
 #include "../../include/Systems/BuildingMenuSystem.h"
+#include "../../include/Systems/BuildingSystem.h"
 #include "../../include/Systems/CameraSystem.h"
 #include "../../include/Systems/InteractionSystem.h"
 #include "../../include/Systems/MapSystem.h"
+#include "../../include/Systems/PowerSystem.h"
 
 namespace {
 
@@ -45,7 +47,13 @@ namespace Systems::PlayerSystem {
         auto* uiState = &context->buildingMenu;
         auto* conveyorPreview = &uiState->conveyorPreview;
         auto& buildingPreview = uiState->buildingPreview;
+        auto& wiring = uiState->wiring;
         buildingPreview.isVisible = false;
+        wiring.hoverId = Systems::BuildingSystem::INVALID_BUILDING_ID;
+        wiring.canToggle = false;
+        if (!IsMouseButtonDown(MOUSE_LEFT_BUTTON)) {
+            wiring.clickConsumed = false;
+        }
 
         bool isMoving = false;
         const int moveStep = player.speed / TICKS_PER_SECOND;
@@ -94,6 +102,34 @@ namespace Systems::PlayerSystem {
         // Consume UI input
         if (Systems::BuildingMenuSystem::Update(uiState)) {
             *conveyorPreview = {};
+            player.actionTimer = 0;
+            return;
+        }
+
+        if (wiring.isSelected) {
+            namespace Buildings = Systems::BuildingSystem;
+            if (!Buildings::GetBuilding(map, wiring.startId)) {
+                wiring.startId = Buildings::INVALID_BUILDING_ID;
+            }
+            const auto* target = Systems::InteractionSystem::FindReachablePowerNode(
+                player, map, requestedAction.targetPos);
+            if (target) {
+                wiring.hoverId = target->id;
+                wiring.canToggle = wiring.startId != Buildings::INVALID_BUILDING_ID &&
+                    Systems::PowerSystem::CanToggleCable(map, wiring.startId, target->id);
+            }
+
+            if (!wiring.clickConsumed && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+                wiring.clickConsumed = true;
+                if (target && wiring.canToggle) {
+                    requestedAction.type = Data::EntityData::ActionType::TOGGLE_POWER_CABLE;
+                    requestedAction.cableStartId = wiring.startId;
+                    Systems::InteractionSystem::ExecuteActionOnServer(player, map, requestedAction);
+                    wiring.startId = Buildings::INVALID_BUILDING_ID;
+                } else if (target && (wiring.startId == Buildings::INVALID_BUILDING_ID || wiring.startId == target->id)) {
+                    wiring.startId = wiring.startId == target->id ? Buildings::INVALID_BUILDING_ID : target->id;
+                }
+            }
             player.actionTimer = 0;
             return;
         }
@@ -170,7 +206,7 @@ namespace Systems::PlayerSystem {
 
         } else if (!isBuildMode && IsKeyPressed(KEY_E)) {
 
-            requestedAction.type = Data::EntityData::ActionType::LOAD_BURNER_FURNACE;
+            requestedAction.type = Data::EntityData::ActionType::LOAD_BUILDING_INPUTS;
 
         } else if (!isBuildMode && IsKeyPressed(KEY_F)) {
 

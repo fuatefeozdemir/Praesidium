@@ -207,6 +207,15 @@ namespace Systems::BuildingSystem {
         return nullptr;
     }
 
+    const Data::WorldData::Building* GetBuildingAt(
+        const Data::WorldData::Map& map,
+        Data::CoreData::Vector2Int position) {
+
+        const auto* tile = MapSystem::GetTile(map, position);
+        return tile && tile->buildingId != INVALID_BUILDING_ID
+            ? GetBuilding(map, tile->buildingId) : nullptr;
+    }
+
     bool CanPlaceBuilding(
         Data::WorldData::Map& map,
         const Data::WorldData::BuildingDefinition* definition,
@@ -397,6 +406,11 @@ namespace Systems::BuildingSystem {
         if (!building) return;
 
         int deletedBuildingIndex = static_cast<int>(building - map.buildings);
+
+        if (building->type == Data::WorldData::BuildingType::POWER_POLE ||
+            building->powerProducerIndex >= 0 || building->powerConsumerIndex >= 0) {
+            map.powerGrid.Disconnect(id);
+        }
 
         // Disconnect logic linkages safely (Works for both machines and belts)
         DisconnectConveyor(map, id);

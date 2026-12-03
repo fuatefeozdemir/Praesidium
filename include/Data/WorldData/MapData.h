@@ -61,6 +61,28 @@ namespace Data::WorldData {
         }
     };
 
+    struct PowerCable {
+        BuildingId first;
+        BuildingId second;
+
+        bool Contains(BuildingId id) const {
+            return first == id || second == id;
+        }
+    };
+
+    struct PowerGrid {
+        std::vector<PowerCable> cables;
+        std::unordered_map<BuildingId, std::size_t> networkByNode;
+        std::vector<int> availablePower;
+        bool topologyDirty = true;
+
+        void Disconnect(BuildingId id) {
+            if (std::erase_if(cables, [id](const auto& cable) { return cable.Contains(id); }) != 0) {
+                topologyDirty = true;
+            }
+        }
+    };
+
     // World Map
 
     struct Map {
@@ -98,6 +120,7 @@ namespace Data::WorldData {
 
         PowerConsumerComponent powerConsumers[MAX_POWER_COMPONENTS];
         int powerConsumerCount = 0;
+        PowerGrid powerGrid;
 
         ConveyorComponent conveyors[MAX_CONVEYORS];
         int conveyorCount = 0;

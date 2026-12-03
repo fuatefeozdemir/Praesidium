@@ -6,13 +6,14 @@
 
 namespace Systems::InteractionSystem {
 
-    const Data::WorldData::Building* FindBurnerFurnace(
-        const Data::WorldData::Map& map,
+    bool CanReachByHand(
+        const Data::EntityData::Player& player,
         Data::CoreData::Vector2Int position
     );
-    bool CanReachBurnerFurnace(
+    const Data::WorldData::Building* FindReachablePowerNode(
         const Data::EntityData::Player& player,
-        const Data::WorldData::Building& furnace
+        const Data::WorldData::Map& map,
+        Data::CoreData::Vector2Int position
     );
 
     Data::EntityData::ConveyorPlacementPlan PlanConveyorPlacement(

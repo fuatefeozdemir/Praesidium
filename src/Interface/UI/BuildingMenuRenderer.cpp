@@ -41,7 +41,13 @@ namespace Interface::UI::BuildingMenuRenderer {
 
         // Build Mode Indicator
 
-        if (menu.selectedBuilding != Data::WorldData::BuildingType::NONE) {
+        if (menu.wiring.isSelected) {
+            const char* label = menu.wiring.startId == -1
+                ? "Kablo: ilk noktayi sec  |  Sag tik: iptal"
+                : "Kablo: ikinci noktayi sec  |  Ayni kabloyu tekrar sec: sok";
+            DrawText(label, (GetScreenWidth() - MeasureText(label, TITLE_FONT_SIZE)) / 2,
+                     20, TITLE_FONT_SIZE, GREEN);
+        } else if (menu.selectedBuilding != Data::WorldData::BuildingType::NONE) {
 
             DrawText(
                 "Build Mode Active (Right Click to Cancel)",
@@ -86,10 +92,8 @@ namespace Interface::UI::BuildingMenuRenderer {
 
         for (const auto& item : menu.currentCategoryItems) {
 
-            const Color buttonColor =
-                menu.selectedBuilding == item.type
-                ? GREEN
-                : GRAY;
+            const bool selected = item.isCableTool ? menu.wiring.isSelected : menu.selectedBuilding == item.type;
+            const Color buttonColor = selected ? GREEN : GRAY;
 
             DrawRectangleRec(item.bounds, buttonColor);
 

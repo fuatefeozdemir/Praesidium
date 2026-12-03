@@ -17,6 +17,7 @@
 #include "../../../include/Systems/MapSystem.h"
 #include "../../../include/Systems/StorageSystem.h"
 #include "../../../include/Systems/InteractionSystem.h"
+#include "../../../include/Systems/BuildingSystem.h"
 
 #include "raylib.h"
 
@@ -75,6 +76,7 @@ namespace Engine::Core {
 
         Interface::World::MapRenderer::Draw(context->worldMap);
         Interface::World::ConveyorRenderer::Draw(context->worldMap);
+        Interface::World::MapRenderer::DrawPowerCables(context->worldMap, context->buildingMenu.wiring);
         Interface::World::ConveyorRenderer::DrawPlacementPreview(
             context->buildingMenu.conveyorPreview.plan
         );
@@ -91,11 +93,16 @@ namespace Engine::Core {
             const auto worldCursor = Systems::CameraSystem::GetWorldMousePosition();
             const auto tile = Systems::MapSystem::PixelToTile(
                 static_cast<int>(std::floor(worldCursor.x)), static_cast<int>(std::floor(worldCursor.y)));
-            const auto* furnace = Systems::InteractionSystem::FindBurnerFurnace(context->worldMap, tile);
-            if (furnace) {
+            const auto* building = Systems::BuildingSystem::GetBuildingAt(context->worldMap, tile);
+            const bool isBuildMode = menu.selectedBuilding != Data::WorldData::BuildingType::NONE ||
+                menu.wiring.isSelected;
+            if (building && building->type == Data::WorldData::BuildingType::BURNER_FURNACE) {
                 Interface::World::MapRenderer::DrawBurnerTooltip(
-                    context->worldMap, *furnace, context->player, cursor,
-                    menu.selectedBuilding != Data::WorldData::BuildingType::NONE);
+                    context->worldMap, *building, context->player, cursor, isBuildMode);
+            } else if (building && building->type == Data::WorldData::BuildingType::COAL_GENERATOR) {
+                Interface::World::MapRenderer::DrawGeneratorTooltip(
+                    context->worldMap, *building, cursor,
+                    Systems::InteractionSystem::CanReachByHand(context->player, tile), isBuildMode);
             } else {
                 Interface::World::MapRenderer::DrawStorageTooltip(
                     Systems::StorageSystem::GetSummary(context->worldMap, tile), cursor);

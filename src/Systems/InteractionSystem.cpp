@@ -6,6 +6,7 @@
 
 #include "../../include/Systems/BuildingSystem.h"
 #include "../../include/Systems/MapSystem.h"
+#include "../../include/Systems/PowerSystem.h"
 
 namespace {
 
@@ -33,7 +34,7 @@ namespace {
         return player.maxSlots > 0 && player.inventory.size() < static_cast<std::size_t>(player.maxSlots);
     }
 
-    void LoadBurnerInput(Player& player, ItemAmount capacity, int& stored) {
+    void LoadMachineInput(Player& player, ItemAmount capacity, int& stored) {
         const auto slot = FindPlayerItem(player, capacity.type);
         if (slot == player.inventory.end() || stored >= capacity.amount) {
             return;
@@ -151,19 +152,19 @@ namespace {
 
 namespace Systems::InteractionSystem {
 
-    const Building* FindBurnerFurnace(const Map& map, Vector2Int position) {
-        const auto* tile = MapSystem::GetTile(map, position);
-        if (!tile || tile->buildingId == BuildingSystem::INVALID_BUILDING_ID) {
+    bool CanReachByHand(const Player& player, Vector2Int position) {
+        const auto playerTile = MapSystem::PixelToTile(player.position.x, player.position.y);
+        return IsWithinInteractionRange(playerTile, position, HAND_RANGE);
+    }
+
+    const Building* FindReachablePowerNode(const Player& player, const Map& map, Vector2Int position) {
+        const auto playerTile = MapSystem::PixelToTile(player.position.x, player.position.y);
+        if (!IsWithinInteractionRange(playerTile, position, BUILD_RANGE)) {
             return nullptr;
         }
 
-        const auto* building = BuildingSystem::GetBuilding(map, tile->buildingId);
-        return building && building->type == BuildingType::BURNER_FURNACE ? building : nullptr;
-    }
-
-    bool CanReachBurnerFurnace(const Player& player, const Building& furnace) {
-        const auto playerTile = MapSystem::PixelToTile(player.position.x, player.position.y);
-        return IsWithinInteractionRange(playerTile, furnace.position, HAND_RANGE);
+        const auto* building = BuildingSystem::GetBuildingAt(map, position);
+        return building && PowerSystem::IsPowerNode(*building) ? building : nullptr;
     }
 
     ConveyorPlacementPlan PlanConveyorPlacement(const Player& player, Map& map, const PlayerAction& action) {
@@ -253,20 +254,34 @@ namespace Systems::InteractionSystem {
             return;
         }
 
-        if (action.type == ActionType::LOAD_BURNER_FURNACE || action.type == ActionType::TAKE_BURNER_OUTPUT) {
-            const auto* furnace = FindBurnerFurnace(map, action.targetPos);
-            if (!furnace || !CanReachBurnerFurnace(player, *furnace)) {
+        if (action.type == ActionType::TOGGLE_POWER_CABLE) {
+            const auto* target = FindReachablePowerNode(player, map, action.targetPos);
+            if (target) {
+                PowerSystem::ToggleCable(map, action.cableStartId, target->id);
+            }
+            return;
+        }
+
+        if (action.type == ActionType::LOAD_BUILDING_INPUTS || action.type == ActionType::TAKE_BURNER_OUTPUT) {
+            const auto* building = BuildingSystem::GetBuildingAt(map, action.targetPos);
+            if (!building || building->inventoryIndex < 0 || !CanReachByHand(player, action.targetPos)) {
                 return;
             }
 
-            auto& inventory = map.inventories[furnace->inventoryIndex];
-            if (action.type == ActionType::LOAD_BURNER_FURNACE) {
-                const auto& burner = GetBuildingDefinition(furnace->type)->burner;
-                LoadBurnerInput(player, burner.inputCapacity,
-                                inventory.items[static_cast<int>(burner.inputCapacity.type)]);
-                LoadBurnerInput(player, burner.fuelCapacity, inventory.fuelCount);
-            } else {
-                TakeBurnerOutput(player, inventory);
+            auto& inventory = map.inventories[building->inventoryIndex];
+            const auto& definition = *GetBuildingDefinition(building->type);
+            if (building->type == BuildingType::BURNER_FURNACE) {
+                if (action.type == ActionType::LOAD_BUILDING_INPUTS) {
+                    const auto& burner = definition.burner;
+                    LoadMachineInput(player, burner.inputCapacity,
+                                     inventory.items[static_cast<int>(burner.inputCapacity.type)]);
+                    LoadMachineInput(player, burner.fuelCapacity, inventory.fuelCount);
+                } else {
+                    TakeBurnerOutput(player, inventory);
+                }
+            } else if (building->type == BuildingType::COAL_GENERATOR && action.type == ActionType::LOAD_BUILDING_INPUTS) {
+                const auto& fuel = definition.conveyorInputCapacity;
+                LoadMachineInput(player, fuel, inventory.items[static_cast<int>(fuel.type)]);
             }
             return;
         }

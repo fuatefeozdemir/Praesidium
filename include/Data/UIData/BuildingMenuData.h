@@ -42,6 +42,7 @@ namespace Data::UIData {
 
         std::string name;
         std::string description;
+        bool isCableTool = false;
 
         // Building construction cost
         std::map<Data::WorldData::ItemType, int> cost;
@@ -68,14 +69,24 @@ namespace Data::UIData {
         Data::WorldData::Direction direction = Data::WorldData::Direction::NORTH;
     };
 
+    struct PowerWiringState {
+        bool isSelected = false;
+        bool clickConsumed = false;
+        Data::WorldData::BuildingId startId = -1;
+        Data::WorldData::BuildingId hoverId = -1;
+        bool canToggle = false;
+    };
+
     struct BuildingMenuState {
         bool isOpen = false;
         bool isCancelingPlacement = false;
+        bool isMenuClickConsumed = false;
 
         BuildingCategory activeCategory = BuildingCategory::LOGISTICS;
         Data::WorldData::BuildingType selectedBuilding = Data::WorldData::BuildingType::NONE;
         ConveyorPlacementPreview conveyorPreview;
         BuildingPlacementPreview buildingPreview;
+        PowerWiringState wiring;
 
         // Main panel bounds
         Rectangle panelBounds = {20.0f, 20.0f, 350.0f, 500.0f};
