@@ -58,6 +58,25 @@ namespace {
         }
     }
 
+    bool TryInsertFurnaceInput(Map& map, const Building& furnace, ItemType type) {
+        if (furnace.inventoryIndex < 0 || type == ItemType::NONE) {
+            return false;
+        }
+
+        const auto& capacity = GetBuildingDefinition(BuildingType::FURNACE)->conveyorInputCapacity;
+        if (type != capacity.type) {
+            return false;
+        }
+
+        auto& count = map.inventories[furnace.inventoryIndex].items[static_cast<int>(type)];
+        if (count >= capacity.amount) {
+            return false;
+        }
+
+        ++count;
+        return true;
+    }
+
     void ProcessTransfers(ConveyorComponent& conveyor, Map& map) {
         if (conveyor.itemCount == 0) {
             return;
@@ -89,7 +108,10 @@ namespace {
                     }
                     break;
                 }
-                case BuildingType::FURNACE:
+                case BuildingType::FURNACE: {
+                    transferSuccessful = TryInsertFurnaceInput(map, *nextBuilding, frontItem.item.type);
+                    break;
+                }
                 case BuildingType::COAL_GENERATOR: {
                     // TODO: Implement Machine/Inventory insertion logic
                     break;

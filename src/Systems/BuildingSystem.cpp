@@ -64,6 +64,40 @@ namespace {
         }
     }
 
+    void ConnectFurnaceInput(
+        Data::WorldData::Map& map,
+        Data::WorldData::BuildingId furnaceId,
+        Data::CoreData::Vector2Int edgeTile,
+        Data::WorldData::Direction outward) {
+
+        const auto* tile = Systems::MapSystem::GetTile(map, GetAdjacentPosition(edgeTile, outward));
+        if (!tile || tile->buildingId == INVALID_BUILDING_ID) {
+            return;
+        }
+
+        const auto* belt = Systems::BuildingSystem::GetBuilding(map, tile->buildingId);
+        if (belt && belt->conveyorIndex >= 0 && belt->direction == GetOppositeDirection(outward)) {
+            map.conveyors[belt->conveyorIndex].nextBuildingId = furnaceId;
+        }
+    }
+
+    void ConnectFurnaceInputs(Data::WorldData::Map& map, const Data::WorldData::Building& furnace) {
+        using Data::WorldData::Direction;
+
+        const auto [left, top] = furnace.position;
+        const int right = left + furnace.size.x - 1;
+        const int bottom = top + furnace.size.y - 1;
+
+        for (int x = left; x <= right; ++x) {
+            ConnectFurnaceInput(map, furnace.id, {x, top}, Direction::NORTH);
+            ConnectFurnaceInput(map, furnace.id, {x, bottom}, Direction::SOUTH);
+        }
+        for (int y = top; y <= bottom; ++y) {
+            ConnectFurnaceInput(map, furnace.id, {left, y}, Direction::WEST);
+            ConnectFurnaceInput(map, furnace.id, {right, y}, Direction::EAST);
+        }
+    }
+
     void UpdateConveyorConnections(
         Data::WorldData::Map& map,
         Data::WorldData::Building& building) {
@@ -81,13 +115,15 @@ namespace {
 
             auto* frontBuilding = Systems::BuildingSystem::GetBuilding(map, frontTile->buildingId);
 
-            if (frontBuilding &&
-                frontBuilding->conveyorIndex != -1 &&
-                map.conveyors[frontBuilding->conveyorIndex].inputDirection ==
-                    GetOppositeDirection(building.direction)) {
-
-                conveyor.nextBuildingId = frontBuilding->id;
-                map.conveyors[frontBuilding->conveyorIndex].previousBuildingId = building.id;
+            if (frontBuilding) {
+                if (frontBuilding->type == Data::WorldData::BuildingType::FURNACE) {
+                    conveyor.nextBuildingId = frontBuilding->id;
+                } else if (frontBuilding->conveyorIndex != -1 &&
+                    map.conveyors[frontBuilding->conveyorIndex].inputDirection ==
+                        GetOppositeDirection(building.direction)) {
+                    conveyor.nextBuildingId = frontBuilding->id;
+                    map.conveyors[frontBuilding->conveyorIndex].previousBuildingId = building.id;
+                }
             }
         }
 
@@ -267,6 +303,8 @@ namespace Systems::BuildingSystem {
 
         if (definition->hasConveyor) {
             UpdateConveyorConnections(map, newBuilding);
+        } else if (type == Data::WorldData::BuildingType::FURNACE) {
+            ConnectFurnaceInputs(map, newBuilding);
         }
 
         return newId;
