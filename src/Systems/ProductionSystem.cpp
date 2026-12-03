@@ -1,0 +1,85 @@
+#include "../../include/Systems/ProductionSystem.h"
+
+#include <algorithm>
+
+#include "../../include/Data/WorldData/RecipeData.h"
+#include "../../include/Systems/BuildingSystem.h"
+#include "../../include/Systems/ConveyorSystem.h"
+
+namespace {
+
+    using namespace Data::WorldData;
+
+    bool HasPendingOutput(const InventoryComponent& inventory) {
+        return std::ranges::any_of(inventory.outputItems, [](int count) { return count > 0; });
+    }
+
+    bool TryConsumeInputs(InventoryComponent& inventory, const Recipe& recipe) {
+        for (const auto& input : recipe.inputs) {
+            if (inventory.items[static_cast<int>(input.type)] < input.amount) {
+                return false;
+            }
+        }
+        for (const auto& input : recipe.inputs) {
+            inventory.items[static_cast<int>(input.type)] -= input.amount;
+        }
+        return true;
+    }
+
+    void TrySendOutput(Map& map, const Building& building, InventoryComponent& inventory) {
+        auto* conveyor = Systems::ConveyorSystem::GetOutputConveyor(map, building);
+        if (!conveyor) {
+            return;
+        }
+
+        for (int index = 1; index < static_cast<int>(ItemType::MAX_ITEM_COUNT); ++index) {
+            auto& count = inventory.outputItems[index];
+            if (count > 0) {
+                if (Systems::ConveyorSystem::PushItem(*conveyor, {static_cast<ItemType>(index)})) {
+                    --count;
+                }
+                return;
+            }
+        }
+    }
+
+} // namespace
+
+namespace Systems::ProductionSystem {
+
+    void Update(Data::WorldData::Map& map) {
+        for (int i = 0; i < map.productionCount; ++i) {
+            auto& production = map.productions[i];
+            const auto* recipe = GetRecipe(production.currentRecipeId);
+            const auto* building = BuildingSystem::GetBuilding(map, production.buildingId);
+            if (!recipe || !building || building->state != BuildingState::ACTIVE || building->inventoryIndex < 0) {
+                continue;
+            }
+
+            auto& inventory = map.inventories[building->inventoryIndex];
+            if (HasPendingOutput(inventory)) {
+                TrySendOutput(map, *building, inventory);
+                continue;
+            }
+
+            if (!production.isProducing) {
+                if (!TryConsumeInputs(inventory, *recipe)) {
+                    continue;
+                }
+                production.isProducing = true;
+            }
+
+            if (++production.currentTick < recipe->processingTime) {
+                continue;
+            }
+
+            for (const auto& output : recipe->outputs) {
+                inventory.outputItems[static_cast<int>(output.type)] += output.amount;
+            }
+            production.currentTick = 0;
+            production.isProducing = false;
+            TrySendOutput(map, *building, inventory);
+        }
+    }
+
+} // namespace Systems::ProductionSystem

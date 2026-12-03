@@ -10,6 +10,7 @@
 #include "../../../include/Systems/ChunkSystem.h"
 #include "../../../include/Systems/ConveyorSystem.h"
 #include "../../../include/Systems/ExtractorSystem.h"
+#include "../../../include/Systems/ProductionSystem.h"
 
 #include "raylib.h"
 
@@ -52,6 +53,7 @@ namespace Engine::Core {
         Systems::ChunkSystem::Update(context);
         Systems::ConveyorSystem::Update(context->worldMap);
         Systems::ExtractorSystem::Update(context->worldMap);
+        Systems::ProductionSystem::Update(context->worldMap);
 
         if (IsKeyPressed(KEY_ESCAPE)) {
             context->currentState =

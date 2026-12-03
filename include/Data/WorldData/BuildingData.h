@@ -3,7 +3,7 @@
 #include <cstdint>
 
 #include "../CoreData/Vector2Int.h"
-#include "ItemData.h"
+#include "RecipeData.h"
 
 namespace Data::WorldData {
 
@@ -78,15 +78,16 @@ namespace Data::WorldData {
         bool hasConveyor;
         bool hasSplitter;
         ItemAmount conveyorInputCapacity{};
+        int defaultRecipeId = -1;
     };
 
     // TODO: Load building definitions from external data.
 
     inline constexpr BuildingDefinition BuildingRegistry[] = {
-        // Type,                       Size,   HP,   Tier, Health, Inv,   Prod,  Ext,   PwrProd, PwrCons, Conv,  Split, Input capacity
+        // Type,                       Size,   HP,   Tier, Health, Inv,   Prod,  Ext,   PwrProd, PwrCons, Conv,  Split, Input capacity, Recipe
         { BuildingType::WALL,          {1, 1}, 500,  1,    true,   false, false, false, false,   false,   false, false },
         { BuildingType::MINER,         {2, 2}, 200,  1,    true,   true,  false, true,  false,   true,    false, false },
-        { BuildingType::FURNACE,       {2, 2}, 300,  1,    true,   true,  true,  false, false,   true,    false, false, {ItemType::IRON_ORE, 8} },
+        { BuildingType::FURNACE,       {2, 2}, 300,  1,    true,   true,  true,  false, false,   true,    false, false, {ItemType::IRON_ORE, 8}, SMELT_IRON_RECIPE_ID },
         { BuildingType::CONVEYOR_BELT, {1, 1}, 50,   1,    true,   false, false, false, false,   false,   true,  false },
         { BuildingType::SPLITTER,      {1, 1}, 100,  1,    true,   false, false, false, false,   false,   false, true  },
         { BuildingType::COAL_GENERATOR,{3, 3}, 400,  1,    true,   true,  false, false, true,    false,   false, false }
@@ -135,6 +136,7 @@ namespace Data::WorldData {
     struct InventoryComponent {
         BuildingId buildingId = -1;
         int items[static_cast<int>(ItemType::MAX_ITEM_COUNT)] = {0};
+        int outputItems[static_cast<int>(ItemType::MAX_ITEM_COUNT)] = {0};
     };
 
     struct ProductionComponent {

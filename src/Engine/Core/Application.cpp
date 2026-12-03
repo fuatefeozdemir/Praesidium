@@ -47,6 +47,10 @@ namespace Engine::Core::Application {
             }
             Systems::BuildingSystem::CreateBuilding(
                 map, BuildingType::FURNACE, {deposit.x, deposit.y - 5}, Direction::NORTH);
+            for (int y = 6; y <= 8; ++y) {
+                Systems::BuildingSystem::CreateBuilding(
+                    map, BuildingType::CONVEYOR_BELT, {deposit.x, deposit.y - y}, Direction::NORTH);
+            }
         }
 
         void InitializeEngine() {

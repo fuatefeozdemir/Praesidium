@@ -252,6 +252,7 @@ namespace Systems::BuildingSystem {
             const int componentIndex = map.productionCount++;
             map.productions[componentIndex] = {};
             map.productions[componentIndex].buildingId = newId;
+            map.productions[componentIndex].currentRecipeId = definition->defaultRecipeId;
             newBuilding.productionIndex = componentIndex;
         }
 

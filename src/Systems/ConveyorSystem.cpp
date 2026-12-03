@@ -1,5 +1,6 @@
 #include "../../include/Systems/ConveyorSystem.h"
 #include "../../include/Systems/BuildingSystem.h"
+#include "../../include/Systems/MapSystem.h"
 #include <algorithm>
 
 namespace {
@@ -136,6 +137,28 @@ namespace {
 namespace Systems::ConveyorSystem {
 
     using namespace Data::WorldData;
+
+    ConveyorComponent* GetOutputConveyor(Map& map, const Building& building) {
+        auto edge = building.position;
+        if (building.direction == Direction::EAST) {
+            edge.x += building.size.x - 1;
+        } else if (building.direction == Direction::SOUTH) {
+            edge.y += building.size.y - 1;
+        }
+
+        const auto* tile = MapSystem::GetTile(map, GetAdjacentPosition(edge, building.direction));
+        if (!tile || tile->buildingId == BuildingSystem::INVALID_BUILDING_ID) {
+            return nullptr;
+        }
+
+        const auto* belt = BuildingSystem::GetBuilding(map, tile->buildingId);
+        if (!belt || belt->state != BuildingState::ACTIVE || belt->conveyorIndex < 0) {
+            return nullptr;
+        }
+
+        auto& conveyor = map.conveyors[belt->conveyorIndex];
+        return conveyor.inputDirection == GetOppositeDirection(building.direction) ? &conveyor : nullptr;
+    }
 
     void Update(Map& map) {
         for (int i = 0; i < map.conveyorCount; ++i) {
