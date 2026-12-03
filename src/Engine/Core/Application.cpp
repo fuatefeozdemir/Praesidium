@@ -220,6 +220,7 @@ namespace Engine::Core::Application {
             } else if (frameState == AppState::CHARACTER_SETUP &&
                        gameContext->currentState == AppState::ACTIVE_SIMULATION) {
                 StartNewGame(*gameContext);
+                activeSimulation.BeginLanding(gameContext->player.position);
             }
 
             BeginDrawing();

@@ -5,6 +5,7 @@
 #include "../../Data/CoreData/GameContext.h"
 #include "../../Interface/UI/CharacterSetupRenderer.h"
 #include "../../Interface/UI/SettingsMenu.h"
+#include "../../Interface/World/LandingEffect.h"
 #include "raylib.h"
 
 namespace Engine::Core {
@@ -56,8 +57,12 @@ namespace Engine::Core {
     // Active simulation state
     class ActiveSimulationState : public IGameState {
     public:
+        void BeginLanding(const Data::CoreData::Vector2Int& position);
         void Update(Data::CoreData::GameContext* context) override;
         void Draw(Data::CoreData::GameContext* context) override;
+
+    private:
+        Interface::World::LandingEffect landing;
     };
 
     // Pause menu state

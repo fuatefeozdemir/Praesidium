@@ -174,8 +174,13 @@ namespace Engine::Core {
 
     // Active simulation state
 
+    void ActiveSimulationState::BeginLanding(const Data::CoreData::Vector2Int& position) {
+        landing.Start(ToVector2(position));
+    }
+
     void ActiveSimulationState::Update(Data::CoreData::GameContext* context) {
 
+        landing.Tick();
         Systems::PlayerSystem::Update(context);
 
         Systems::CameraSystem::SetTarget(
@@ -207,6 +212,7 @@ namespace Engine::Core {
         Interface::World::ConveyorRenderer::DrawPlacementPreview(
             context->buildingMenu.conveyorPreview.plan
         );
+        landing.Draw();
         Interface::World::PlayerRenderer::Draw(context->player);
         Interface::World::MapRenderer::DrawBuildingPlacementPreview(context->buildingMenu);
 
