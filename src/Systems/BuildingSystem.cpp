@@ -313,59 +313,28 @@ namespace Systems::BuildingSystem {
         return newId;
     }
 
-    void SetConveyorOutputDirection(
+    void SetConveyorDirections(
         Data::WorldData::Map& map,
         Data::WorldData::BuildingId id,
+        Data::WorldData::Direction inputDirection,
         Data::WorldData::Direction outputDirection) {
 
         auto* building = GetBuilding(map, id);
-
-        if (!building || building->conveyorIndex == -1) {
+        if (!building || building->conveyorIndex < 0 || inputDirection == outputDirection) {
             return;
         }
 
         auto& conveyor = map.conveyors[building->conveyorIndex];
-
-        DisconnectConveyor(map, id);
-
-        if (conveyor.inputDirection == outputDirection) {
-            conveyor.inputDirection = GetOppositeDirection(outputDirection);
-            conveyor.layout = Data::WorldData::ConveyorLayout::STRAIGHT;
-        } else {
-            conveyor.layout = conveyor.inputDirection == GetOppositeDirection(outputDirection)
-                ? Data::WorldData::ConveyorLayout::STRAIGHT
-                : Data::WorldData::ConveyorLayout::CORNER;
-        }
-
-        building->direction = outputDirection;
-        UpdateConveyorConnections(map, *building);
-    }
-
-    void SetConveyorInputDirection(
-        Data::WorldData::Map& map,
-        Data::WorldData::BuildingId id,
-        Data::WorldData::Direction inputDirection) {
-
-        auto* building = GetBuilding(map, id);
-
-        if (!building || building->conveyorIndex == -1) {
+        if (conveyor.inputDirection == inputDirection && building->direction == outputDirection) {
             return;
         }
 
-        auto& conveyor = map.conveyors[building->conveyorIndex];
-
         DisconnectConveyor(map, id);
-
-        if (building->direction == inputDirection) {
-            building->direction = GetOppositeDirection(inputDirection);
-            conveyor.layout = Data::WorldData::ConveyorLayout::STRAIGHT;
-        } else {
-            conveyor.layout = building->direction == GetOppositeDirection(inputDirection)
-                ? Data::WorldData::ConveyorLayout::STRAIGHT
-                : Data::WorldData::ConveyorLayout::CORNER;
-        }
-
         conveyor.inputDirection = inputDirection;
+        building->direction = outputDirection;
+        conveyor.layout = inputDirection == GetOppositeDirection(outputDirection)
+            ? Data::WorldData::ConveyorLayout::STRAIGHT
+            : Data::WorldData::ConveyorLayout::CORNER;
         UpdateConveyorConnections(map, *building);
     }
 

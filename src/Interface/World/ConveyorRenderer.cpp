@@ -1,12 +1,9 @@
 #include "../../../include/Interface/World/ConveyorRenderer.h"
 
-#include <cmath>
-
 #include "raylib.h"
 #include "raymath.h"
 
 #include "../../../include/Engine/Config/WorldConfig.h"
-#include "../../../include/Systems/MapSystem.h"
 
 namespace {
 
@@ -14,22 +11,29 @@ namespace {
 
     constexpr float BELT_PADDING = 4.0f;
     constexpr float ITEM_RADIUS = 6.0f;
-    constexpr int BUILD_RANGE = 3;
+    constexpr float TILE_SIZE = Engine::Config::TILE_SIZE;
 
-    Vector2 GetEdgePosition(const Building& building, Direction direction) {
-        const float tileSize = static_cast<float>(Engine::Config::TILE_SIZE);
-        const float originX = building.position.x * tileSize;
-        const float originY = building.position.y * tileSize;
-        const float center = tileSize * 0.5f;
+    Rectangle GetTileBounds(Data::CoreData::Vector2Int position) {
+        return {position.x * TILE_SIZE, position.y * TILE_SIZE, TILE_SIZE, TILE_SIZE};
+    }
+
+    Vector2 GetTileCenter(Data::CoreData::Vector2Int position) {
+        const auto bounds = GetTileBounds(position);
+        return {bounds.x + TILE_SIZE * 0.5f, bounds.y + TILE_SIZE * 0.5f};
+    }
+
+    Vector2 GetEdgePosition(Data::CoreData::Vector2Int position, Direction direction) {
+        const auto center = GetTileCenter(position);
+        constexpr float offset = TILE_SIZE * 0.5f - BELT_PADDING;
 
         switch (direction) {
-            case Direction::NORTH: return {originX + center, originY + BELT_PADDING};
-            case Direction::EAST:  return {originX + tileSize - BELT_PADDING, originY + center};
-            case Direction::SOUTH: return {originX + center, originY + tileSize - BELT_PADDING};
-            case Direction::WEST:  return {originX + BELT_PADDING, originY + center};
+            case Direction::NORTH: return {center.x, center.y - offset};
+            case Direction::EAST:  return {center.x + offset, center.y};
+            case Direction::SOUTH: return {center.x, center.y + offset};
+            case Direction::WEST:  return {center.x - offset, center.y};
         }
 
-        return {originX + center, originY + center};
+        return center;
     }
 
     Vector2 GetItemPosition(
@@ -37,18 +41,15 @@ namespace {
         const ConveyorComponent& conveyor,
         uint16_t progress) {
 
-        const Vector2 inputPosition = GetEdgePosition(building, conveyor.inputDirection);
-        const Vector2 outputPosition = GetEdgePosition(building, building.direction);
-        const float t = static_cast<float>(progress) / CONVEYOR_PROGRESS_PER_TILE;
+        const Vector2 inputPosition = GetEdgePosition(building.position, conveyor.inputDirection);
+        const Vector2 outputPosition = GetEdgePosition(building.position, building.direction);
+        const float t = Clamp(static_cast<float>(progress) / CONVEYOR_PROGRESS_PER_TILE, 0.0f, 1.0f);
 
         if (conveyor.layout == ConveyorLayout::STRAIGHT) {
             return Vector2Lerp(inputPosition, outputPosition, t);
         }
 
-        const Vector2 center = {
-            (inputPosition.x + outputPosition.x) * 0.5f,
-            (inputPosition.y + outputPosition.y) * 0.5f
-        };
+        const Vector2 center = GetTileCenter(building.position);
 
         return t < 0.5f
             ? Vector2Lerp(inputPosition, center, t * 2.0f)
@@ -78,104 +79,34 @@ namespace {
         }
     }
 
-    void DrawBelt(const Building& building, const ConveyorComponent& conveyor) {
-        const float tileSize = static_cast<float>(Engine::Config::TILE_SIZE);
-        const float originX = building.position.x * tileSize;
-        const float originY = building.position.y * tileSize;
-        const Rectangle beltBounds = {originX, originY, tileSize, tileSize};
-
-        DrawRectangleRec(beltBounds, Color{39, 43, 47, 255});
-        DrawRectangleLinesEx(beltBounds, 1.0f, Color{112, 121, 128, 255});
-
-        const Vector2 center = {originX + tileSize * 0.5f, originY + tileSize * 0.5f};
-        const Vector2 direction = GetDirectionVector(building.direction);
-        const Vector2 perpendicular = {-direction.y, direction.x};
-        const float halfTrackWidth = 9.0f;
-
-        // A broad directional track makes the belt orientation readable even
-        // when several belts are adjacent or the camera is zoomed out.
-        DrawLineEx(
-            GetEdgePosition(building, conveyor.inputDirection),
-            center,
-            18.0f,
-            Color{75, 93, 82, 255}
-        );
-
-        DrawLineEx(
-            center,
-            GetEdgePosition(building, building.direction),
-            18.0f,
-            Color{75, 93, 82, 255}
-        );
-
-        const Vector2 arrowTip = {
-            center.x + direction.x * 11.0f,
-            center.y + direction.y * 11.0f
-        };
-        const Vector2 arrowBase = {
-            center.x - direction.x * 5.0f,
-            center.y - direction.y * 5.0f
-        };
-
-        DrawTriangle(
-            arrowTip,
-            {arrowBase.x + perpendicular.x * halfTrackWidth, arrowBase.y + perpendicular.y * halfTrackWidth},
-            {arrowBase.x - perpendicular.x * halfTrackWidth, arrowBase.y - perpendicular.y * halfTrackWidth},
-            YELLOW
-        );
-
-        DrawTriangleLines(
-            arrowTip,
-            {arrowBase.x + perpendicular.x * halfTrackWidth, arrowBase.y + perpendicular.y * halfTrackWidth},
-            {arrowBase.x - perpendicular.x * halfTrackWidth, arrowBase.y - perpendicular.y * halfTrackWidth},
-            WHITE
-        );
-    }
-
-    const Building* GetBuildingAt(
-        const Data::WorldData::Map& map,
-        Data::CoreData::Vector2Int position) {
-
-        for (int i = 0; i < map.buildingCount; ++i) {
-            const Building& building = map.buildings[i];
-
-            if (position.x >= building.position.x &&
-                position.x < building.position.x + building.size.x &&
-                position.y >= building.position.y &&
-                position.y < building.position.y + building.size.y) {
-                return &building;
-            }
-        }
-
-        return nullptr;
-    }
-
-    void DrawPreviewArrow(
+    void DrawBeltTrack(
         Data::CoreData::Vector2Int position,
-        Direction direction,
-        Color color) {
+        Direction input,
+        Direction output,
+        Color trackColor,
+        Color arrowColor) {
 
-        const float tileSize = static_cast<float>(Engine::Config::TILE_SIZE);
-        const float originX = position.x * tileSize;
-        const float originY = position.y * tileSize;
-        const Vector2 center = {originX + tileSize * 0.5f, originY + tileSize * 0.5f};
-        const Vector2 directionVector = GetDirectionVector(direction);
-        const Vector2 perpendicular = {-directionVector.y, directionVector.x};
-        const Vector2 tip = {
-            center.x + directionVector.x * 10.0f,
-            center.y + directionVector.y * 10.0f
-        };
-        const Vector2 base = {
-            center.x - directionVector.x * 5.0f,
-            center.y - directionVector.y * 5.0f
-        };
+        const Vector2 center = GetTileCenter(position);
+        const Vector2 direction = GetDirectionVector(output);
+        const Vector2 perpendicular = {-direction.y, direction.x};
+        constexpr float halfTrackWidth = 9.0f;
 
-        DrawTriangle(
-            tip,
-            {base.x + perpendicular.x * 7.0f, base.y + perpendicular.y * 7.0f},
-            {base.x - perpendicular.x * 7.0f, base.y - perpendicular.y * 7.0f},
-            color
-        );
+        DrawLineEx(GetEdgePosition(position, input), center, 18.0f, trackColor);
+        DrawLineEx(center, GetEdgePosition(position, output), 18.0f, trackColor);
+
+        const Vector2 tip{center.x + direction.x * 11.0f, center.y + direction.y * 11.0f};
+        const Vector2 base{center.x - direction.x * 5.0f, center.y - direction.y * 5.0f};
+        const Vector2 left{base.x + perpendicular.x * halfTrackWidth, base.y + perpendicular.y * halfTrackWidth};
+        const Vector2 right{base.x - perpendicular.x * halfTrackWidth, base.y - perpendicular.y * halfTrackWidth};
+        DrawTriangle(tip, left, right, arrowColor);
+        DrawTriangleLines(tip, left, right, WHITE);
+    }
+
+    void DrawBelt(const Building& building, const ConveyorComponent& conveyor) {
+        const Rectangle bounds = GetTileBounds(building.position);
+        DrawRectangleRec(bounds, Color{39, 43, 47, 255});
+        DrawRectangleLinesEx(bounds, 1.0f, Color{112, 121, 128, 255});
+        DrawBeltTrack(building.position, conveyor.inputDirection, building.direction, Color{75, 93, 82, 255}, YELLOW);
     }
 
 } // namespace
@@ -210,64 +141,13 @@ namespace Interface::World::ConveyorRenderer {
         }
     }
 
-    void DrawPlacementPreview(
-        const Data::WorldData::Map& map,
-        const Data::EntityData::Player& player,
-        const Data::UIData::BuildingMenuState& buildingMenu) {
-
-        const auto& preview = buildingMenu.conveyorPreview;
-
-        if (!preview.isActive || !preview.isDirectionLocked) {
-            return;
-        }
-
-        const bool isHorizontal =
-            preview.direction == Direction::EAST ||
-            preview.direction == Direction::WEST;
-        const int length = isHorizontal
-            ? std::abs(preview.endTile.x - preview.startTile.x)
-            : std::abs(preview.endTile.y - preview.startTile.y);
-        const int step =
-            preview.direction == Direction::EAST || preview.direction == Direction::SOUTH
-            ? 1
-            : -1;
-        const auto playerTile = Systems::MapSystem::PixelToTile(
-            player.position.x,
-            player.position.y
-        );
-        const float tileSize = static_cast<float>(Engine::Config::TILE_SIZE);
-
-        for (int offset = 0; offset <= length; ++offset) {
-            const Data::CoreData::Vector2Int position = isHorizontal
-                ? Data::CoreData::Vector2Int{preview.startTile.x + offset * step, preview.startTile.y}
-                : Data::CoreData::Vector2Int{preview.startTile.x, preview.startTile.y + offset * step};
-
-            if (std::abs(position.x - playerTile.x) > BUILD_RANGE ||
-                std::abs(position.y - playerTile.y) > BUILD_RANGE ||
-                !Systems::MapSystem::IsInsideWorld(
-                    map,
-                    Systems::MapSystem::WorldToChunk(position))) {
-                continue;
-            }
-
-            const Building* building = GetBuildingAt(map, position);
-
-            if (building && building->type != BuildingType::CONVEYOR_BELT) {
-                continue;
-            }
-
-            const Color color = building ? SKYBLUE : GREEN;
-
-            DrawRectangleRec(
-                {
-                    position.x * tileSize + 2.0f,
-                    position.y * tileSize + 2.0f,
-                    tileSize - 4.0f,
-                    tileSize - 4.0f
-                },
-                Fade(color, 0.55f)
-            );
-            DrawPreviewArrow(position, preview.direction, color);
+    void DrawPlacementPreview(const Data::EntityData::ConveyorPlacementPlan& plan) {
+        for (const auto& tile : plan.tiles) {
+            const Color color = !plan.canPlace ? RED : (tile.existingBeltId == -1 ? GREEN : SKYBLUE);
+            const auto bounds = GetTileBounds(tile.position);
+            DrawRectangleRec(bounds, Fade(color, 0.3f));
+            DrawRectangleLinesEx(bounds, 1.0f, color);
+            DrawBeltTrack(tile.position, tile.inputDirection, tile.outputDirection, Fade(color, 0.6f), color);
         }
     }
 

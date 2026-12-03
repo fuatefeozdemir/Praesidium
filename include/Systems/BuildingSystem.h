@@ -29,18 +29,12 @@ namespace Systems::BuildingSystem {
         Data::WorldData::Direction direction
     );
 
-    // Changes a conveyor's output direction while preserving its items.
-    void SetConveyorOutputDirection(
+    // Changes a conveyor's connections while preserving the items on it.
+    void SetConveyorDirections(
         Data::WorldData::Map& map,
         Data::WorldData::BuildingId id,
+        Data::WorldData::Direction inputDirection,
         Data::WorldData::Direction outputDirection
-    );
-
-    // Changes a conveyor's input direction while preserving its items.
-    void SetConveyorInputDirection(
-        Data::WorldData::Map& map,
-        Data::WorldData::BuildingId id,
-        Data::WorldData::Direction inputDirection
     );
 
     // Removes a building from the world.

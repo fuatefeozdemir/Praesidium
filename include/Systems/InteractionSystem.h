@@ -6,6 +6,12 @@
 
 namespace Systems::InteractionSystem {
 
+    Data::EntityData::ConveyorPlacementPlan PlanConveyorPlacement(
+        const Data::EntityData::Player& player,
+        Data::WorldData::Map& map,
+        const Data::EntityData::PlayerAction& action
+    );
+
     bool CanBuildAt(
         const Data::EntityData::Player& player,
         Data::WorldData::Map& map,

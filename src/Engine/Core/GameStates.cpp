@@ -69,9 +69,7 @@ namespace Engine::Core {
         Interface::World::MapRenderer::Draw(context->worldMap);
         Interface::World::ConveyorRenderer::Draw(context->worldMap);
         Interface::World::ConveyorRenderer::DrawPlacementPreview(
-            context->worldMap,
-            context->player,
-            context->buildingMenu
+            context->buildingMenu.conveyorPreview.plan
         );
         Interface::World::PlayerRenderer::Draw(context->player);
         Interface::World::MapRenderer::DrawBuildingPlacementPreview(context->buildingMenu);

@@ -6,6 +6,7 @@
 
 #include "raylib.h"
 
+#include "../EntityData/ActionData.h"
 #include "../WorldData/BuildingData.h"
 #include "../WorldData/ItemData.h"
 
@@ -52,12 +53,11 @@ namespace Data::UIData {
     };
 
     struct ConveyorPlacementPreview {
-        bool isActive = false;
-        bool isDirectionLocked = false;
-
-        Data::CoreData::Vector2Int startTile = {0, 0};
-        Data::CoreData::Vector2Int endTile = {0, 0};
+        bool isDragging = false;
+        bool isAxisLocked = false;
+        Data::CoreData::Vector2Int startTile{};
         Data::WorldData::Direction direction = Data::WorldData::Direction::NORTH;
+        Data::EntityData::ConveyorPlacementPlan plan;
     };
 
     struct BuildingPlacementPreview {

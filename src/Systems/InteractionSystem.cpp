@@ -21,87 +21,154 @@ namespace {
                std::abs(playerTile.y - targetTile.y) <= maxRange;
     }
 
-    void PlaceConveyorLine(
-        Data::EntityData::Player& player,
-        Data::WorldData::Map& map,
-        const Data::EntityData::PlayerAction& action) {
+    using namespace Data::EntityData;
+    using namespace Data::WorldData;
+    using Data::CoreData::Vector2Int;
 
-        const bool isHorizontal =
-            action.direction == Data::WorldData::Direction::EAST ||
-            action.direction == Data::WorldData::Direction::WEST;
+    Direction GetDirectionBetween(Vector2Int from, Vector2Int to) {
+        if (from.x != to.x) {
+            return from.x < to.x ? Direction::EAST : Direction::WEST;
+        }
+        return from.y < to.y ? Direction::SOUTH : Direction::NORTH;
+    }
 
-        const int length = isHorizontal
-            ? std::abs(action.targetPos.x - action.startPos.x)
-            : std::abs(action.targetPos.y - action.startPos.y);
+    void AppendConveyorLeg(ConveyorPlacementPlan& plan, Vector2Int end) {
+        auto position = plan.tiles.back().position;
+        if (position == end) {
+            return;
+        }
 
-        const int step =
-            action.direction == Data::WorldData::Direction::EAST ||
-            action.direction == Data::WorldData::Direction::SOUTH
-            ? 1
-            : -1;
+        const auto direction = GetDirectionBetween(position, end);
+        while (position != end) {
+            position = GetAdjacentPosition(position, direction);
+            plan.tiles.push_back({.position = position});
+        }
+    }
 
-        const auto playerTile = Systems::MapSystem::PixelToTile(
-            player.position.x,
-            player.position.y
-        );
+    bool ConfigureExistingBelt(PlannedConveyorTile& tile, const Building& building,
+                               const ConveyorComponent& conveyor, bool hasPrevious, bool hasNext) {
+        const bool hasConnectedInput = conveyor.previousBuildingId != Systems::BuildingSystem::INVALID_BUILDING_ID;
+        const bool hasConnectedOutput = conveyor.nextBuildingId != Systems::BuildingSystem::INVALID_BUILDING_ID;
 
-        for (int offset = 0; offset <= length; ++offset) {
-            const Data::CoreData::Vector2Int position = isHorizontal
-                ? Data::CoreData::Vector2Int{action.startPos.x + offset * step, action.startPos.y}
-                : Data::CoreData::Vector2Int{action.startPos.x, action.startPos.y + offset * step};
+        tile.existingBeltId = building.id;
+        if (!hasPrevious) {
+            tile.inputDirection = conveyor.inputDirection;
+        }
+        if (!hasNext) {
+            tile.outputDirection = building.direction;
+        }
 
-            if (!IsWithinInteractionRange(playerTile, position, BUILD_RANGE)) {
+        if (tile.inputDirection == tile.outputDirection) {
+            if (!hasPrevious && !hasConnectedInput) {
+                tile.inputDirection = GetOppositeDirection(tile.outputDirection);
+            } else if (!hasNext && !hasConnectedOutput) {
+                tile.outputDirection = GetOppositeDirection(tile.inputDirection);
+            } else {
+                return false;
+            }
+        }
+
+        return (!hasConnectedInput || tile.inputDirection == conveyor.inputDirection) &&
+            (!hasConnectedOutput || tile.outputDirection == building.direction);
+    }
+
+    void PlaceConveyorLine(const Player& player, Map& map, const PlayerAction& action) {
+        namespace Buildings = Systems::BuildingSystem;
+
+        auto plan = Systems::InteractionSystem::PlanConveyorPlacement(player, map, action);
+        if (!plan.canPlace) {
+            return;
+        }
+
+        std::vector<BuildingId> created;
+        created.reserve(plan.tiles.size());
+        for (auto& tile : plan.tiles) {
+            if (tile.existingBeltId != Buildings::INVALID_BUILDING_ID) {
                 continue;
             }
 
-            const auto chunkPos = Systems::MapSystem::WorldToChunk(position);
-
-            if (!Systems::MapSystem::IsInsideWorld(map, chunkPos)) {
-                continue;
-            }
-
-            auto* tile = Systems::MapSystem::GetOrCreateTile(map, position);
-
-            if (!tile) {
-                continue;
-            }
-
-            if (tile->buildingId != -1) {
-                auto* building = Systems::BuildingSystem::GetBuilding(map, tile->buildingId);
-
-                if (building &&
-                    building->type == Data::WorldData::BuildingType::CONVEYOR_BELT) {
-
-                    if (offset == 0) {
-                        Systems::BuildingSystem::SetConveyorOutputDirection(
-                            map,
-                            building->id,
-                            action.direction
-                        );
-                    } else if (offset == length) {
-                        Systems::BuildingSystem::SetConveyorInputDirection(
-                            map,
-                            building->id,
-                            Data::WorldData::GetOppositeDirection(action.direction)
-                        );
-                    }
+            const auto id = Buildings::CreateBuilding(map, BuildingType::CONVEYOR_BELT,
+                                                      tile.position, tile.outputDirection);
+            if (id == Buildings::INVALID_BUILDING_ID) {
+                for (auto createdId : created) {
+                    Buildings::DestroyBuilding(map, createdId);
                 }
-
-                continue;
+                return;
             }
+            created.push_back(id);
+            tile.existingBeltId = id;
+        }
 
-            Systems::BuildingSystem::CreateBuilding(
-                map,
-                Data::WorldData::BuildingType::CONVEYOR_BELT,
-                position,
-                action.direction
-            );
+        for (const auto& tile : plan.tiles) {
+            Buildings::SetConveyorDirections(map, tile.existingBeltId,
+                                            tile.inputDirection, tile.outputDirection);
         }
     }
 
 } // namespace
 
 namespace Systems::InteractionSystem {
+
+    ConveyorPlacementPlan PlanConveyorPlacement(const Player& player, Map& map, const PlayerAction& action) {
+        ConveyorPlacementPlan plan;
+        const auto playerTile = MapSystem::PixelToTile(player.position.x, player.position.y);
+        if (!IsWithinInteractionRange(playerTile, action.startPos, BUILD_RANGE) ||
+            !IsWithinInteractionRange(playerTile, action.targetPos, BUILD_RANGE)) {
+            plan.tiles.push_back({
+                .position = action.targetPos,
+                .inputDirection = GetOppositeDirection(action.direction),
+                .outputDirection = action.direction
+            });
+            return plan;
+        }
+
+        const bool horizontalFirst = action.direction == Direction::EAST || action.direction == Direction::WEST;
+        const Vector2Int corner = horizontalFirst
+            ? Vector2Int{action.targetPos.x, action.startPos.y}
+            : Vector2Int{action.startPos.x, action.targetPos.y};
+        plan.tiles.push_back({.position = action.startPos});
+        AppendConveyorLeg(plan, corner);
+        AppendConveyorLeg(plan, action.targetPos);
+
+        bool valid = true;
+        int newBeltCount = 0;
+        const auto* definition = GetBuildingDefinition(BuildingType::CONVEYOR_BELT);
+        for (std::size_t i = 0; i < plan.tiles.size(); ++i) {
+            auto& tile = plan.tiles[i];
+            const bool hasPrevious = i > 0;
+            const bool hasNext = i + 1 < plan.tiles.size();
+            const auto outgoing = hasNext
+                ? GetDirectionBetween(tile.position, plan.tiles[i + 1].position)
+                : action.direction;
+            const auto incoming = hasPrevious
+                ? GetDirectionBetween(plan.tiles[i - 1].position, tile.position)
+                : outgoing;
+
+            tile.inputDirection = GetOppositeDirection(incoming);
+            tile.outputDirection = hasNext ? outgoing : incoming;
+
+            const auto* mapTile = MapSystem::GetTile(map, tile.position);
+            if (!mapTile || mapTile->buildingId == BuildingSystem::INVALID_BUILDING_ID) {
+                ++newBeltCount;
+                valid = BuildingSystem::CanPlaceBuilding(map, definition, tile.position) && valid;
+                continue;
+            }
+
+            const auto* building = BuildingSystem::GetBuilding(map, mapTile->buildingId);
+            if (!building || building->conveyorIndex < 0) {
+                valid = false;
+                continue;
+            }
+            const auto& conveyor = map.conveyors[building->conveyorIndex];
+            valid = ConfigureExistingBelt(tile, *building, conveyor, hasPrevious, hasNext) && valid;
+        }
+
+        plan.canPlace = valid &&
+            newBeltCount <= MAX_BUILDINGS - map.buildingCount &&
+            newBeltCount <= MAX_BUILDINGS - map.healthCount &&
+            newBeltCount <= MAX_CONVEYORS - map.conveyorCount;
+        return plan;
+    }
 
     bool CanBuildAt(
         const Data::EntityData::Player& player,
