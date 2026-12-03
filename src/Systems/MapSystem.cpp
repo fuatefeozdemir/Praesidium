@@ -75,12 +75,19 @@ namespace Systems::MapSystem {
         Data::CoreData::Vector2Int worldPos) {
 
         auto* chunk = GetChunkFromWorldPos(map, worldPos);
+        return chunk ? &chunk->tiles[LocalToIndex(WorldToLocal(worldPos))] : nullptr;
+    }
 
-        if (!chunk) {
+    const Data::WorldData::Tile* GetTile(
+        const Data::WorldData::Map& map,
+        Data::CoreData::Vector2Int worldPos) {
+
+        const auto chunk = map.chunks.find(WorldToChunk(worldPos));
+        if (chunk == map.chunks.end()) {
             return nullptr;
         }
 
-        return &chunk->tiles[
+        return &chunk->second.tiles[
             LocalToIndex(WorldToLocal(worldPos))
         ];
     }

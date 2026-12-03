@@ -1,5 +1,7 @@
 #include "../../../include/Interface/World/MapRenderer.h"
 
+#include <algorithm>
+
 #include "raylib.h"
 #include "../../../include/Engine/Config/WorldConfig.h"
 
@@ -32,6 +34,25 @@ namespace {
         }
         for (int i = 0; i < ports.outputCount; ++i) {
             DrawJunctionPort(center, ports.outputs[i], true);
+        }
+    }
+
+    void DrawStorage(const Data::WorldData::Map& map, Data::CoreData::Vector2Int position, Rectangle bounds) {
+        using Data::WorldData::Direction;
+        constexpr Direction sides[]{Direction::NORTH, Direction::EAST, Direction::SOUTH, Direction::WEST};
+        const Vector2 corners[]{
+            {bounds.x, bounds.y},
+            {bounds.x + bounds.width, bounds.y},
+            {bounds.x + bounds.width, bounds.y + bounds.height},
+            {bounds.x, bounds.y + bounds.height}
+        };
+
+        DrawRectangleRec(bounds, DARKGREEN);
+        for (int i = 0; i < 4; ++i) {
+            const auto neighbor = GetAdjacentPosition(position, sides[i]);
+            if (!Systems::StorageSystem::HasStorageAt(map, neighbor)) {
+                DrawLineEx(corners[i], corners[(i + 1) % 4], 2.0f, RAYWHITE);
+            }
         }
     }
 
@@ -120,6 +141,11 @@ namespace {
         float width,
         float height) {
 
+        if (building.type == Data::WorldData::BuildingType::STORAGE) {
+            DrawStorage(map, building.position, {posX, posY, width, height});
+            return;
+        }
+
         Color color = RED;
 
         switch (building.type) {
@@ -141,9 +167,6 @@ namespace {
             case Data::WorldData::BuildingType::SPLITTER:
                 color = DARKPURPLE;
                 break;
-            case Data::WorldData::BuildingType::STORAGE:
-                color = DARKGREEN;
-                break;
 
             default:
                 break;
@@ -161,18 +184,6 @@ namespace {
         );
         if (IsConveyorJunction(building.type)) {
             DrawJunctionPorts({posX, posY, width, height}, building.type, building.direction);
-        } else if (building.type == Data::WorldData::BuildingType::STORAGE && building.inventoryIndex >= 0) {
-            const int count = map.inventories[building.inventoryIndex].GetStoredItemCount();
-            const int capacity = GetBuildingDefinition(building.type)->storageCapacity;
-            constexpr int fontSize = 10;
-            const char* label = TextFormat("%d/%d", count, capacity);
-            DrawText(
-                label,
-                static_cast<int>(posX + (width - MeasureText(label, fontSize)) * 0.5f),
-                static_cast<int>(posY + (height - fontSize) * 0.5f),
-                fontSize,
-                count >= capacity ? GOLD : RAYWHITE
-            );
         }
     }
 
@@ -237,6 +248,45 @@ namespace {
 } // namespace
 
 namespace Interface::World::MapRenderer {
+
+    void DrawStorageTooltip(const Systems::StorageSystem::StorageSummary& summary, Vector2 cursor) {
+        if (summary.capacity <= 0) {
+            return;
+        }
+
+        constexpr int width = 216;
+        constexpr int height = 92;
+        constexpr int padding = 10;
+        constexpr int fontSize = 14;
+        constexpr int gap = 14;
+        const int screenWidth = GetScreenWidth();
+        const int screenHeight = GetScreenHeight();
+        const int cursorX = static_cast<int>(cursor.x);
+        const int cursorY = static_cast<int>(cursor.y);
+        const int x = std::max(0, cursorX + gap + width <= screenWidth
+            ? cursorX + gap : cursorX - gap - width);
+        const int y = std::max(0, cursorY + gap + height <= screenHeight
+            ? cursorY + gap : cursorY - gap - height);
+
+        DrawRectangle(x, y, width, height, Color{24, 30, 28, 245});
+        const auto drawRight = [&](const char* label, int lineY, Color color) {
+            DrawText(label, x + width - padding - MeasureText(label, fontSize), lineY, fontSize, color);
+        };
+
+        const Color fillColor = summary.itemCount >= summary.capacity ? GOLD : LIME;
+        DrawText("Depo", x + padding, y + padding, fontSize, RAYWHITE);
+        drawRight(TextFormat("%d/%d", summary.itemCount, summary.capacity), y + padding, fillColor);
+        const float fill = std::clamp(static_cast<float>(summary.itemCount) / summary.capacity, 0.0f, 1.0f);
+        DrawRectangle(x + padding, y + 32, width - padding * 2, 6, DARKGRAY);
+        DrawRectangle(x + padding, y + 32, static_cast<int>((width - padding * 2) * fill), 6, fillColor);
+
+        DrawText("Demir kulcesi", x + padding, y + 48, fontSize, RAYWHITE);
+        drawRight(TextFormat("%d", summary.items[static_cast<int>(Data::WorldData::ItemType::IRON_INGOT)]),
+                  y + 48, RAYWHITE);
+        DrawText("Bakir kulcesi", x + padding, y + 69, fontSize, RAYWHITE);
+        drawRight(TextFormat("%d", summary.items[static_cast<int>(Data::WorldData::ItemType::COPPER_INGOT)]),
+                  y + 69, RAYWHITE);
+    }
 
     void DrawBuildingPlacementPreview(const Data::UIData::BuildingMenuState& menu) {
         const auto& preview = menu.buildingPreview;

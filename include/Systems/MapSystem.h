@@ -28,6 +28,10 @@ namespace Systems::MapSystem {
         Data::WorldData::Map& map,
         Data::CoreData::Vector2Int worldPos
     );
+    const Data::WorldData::Tile* GetTile(
+        const Data::WorldData::Map& map,
+        Data::CoreData::Vector2Int worldPos
+    );
 
     Data::WorldData::Tile* GetOrCreateTile(
         Data::WorldData::Map& map,

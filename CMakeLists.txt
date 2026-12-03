@@ -49,6 +49,8 @@ add_executable(Praesidium ${SOURCES} ${HEADERS}
         src/Systems/ExtractorSystem.cpp
         include/Systems/ProductionSystem.h
         src/Systems/ProductionSystem.cpp
+        include/Systems/StorageSystem.h
+        src/Systems/StorageSystem.cpp
         include/Interface/World/ConveyorRenderer.h
         src/Interface/World/ConveyorRenderer.cpp
 )

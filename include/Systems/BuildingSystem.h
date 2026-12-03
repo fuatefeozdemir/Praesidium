@@ -13,6 +13,10 @@ namespace Systems::BuildingSystem {
         Data::WorldData::Map& map,
         Data::WorldData::BuildingId id
     );
+    const Data::WorldData::Building* GetBuilding(
+        const Data::WorldData::Map& map,
+        Data::WorldData::BuildingId id
+    );
 
     // Validates whether a building can be placed at the specified position.
     bool CanPlaceBuilding(

@@ -1,5 +1,7 @@
 #include "../../../include/Engine/Core/GameStates.h"
 
+#include <cmath>
+
 #include "../../../include/Interface/UI/BuildingMenuRenderer.h"
 #include "../../../include/Interface/World/ConveyorRenderer.h"
 #include "../../../include/Interface/UI/MainMenuRenderer.h"
@@ -11,6 +13,8 @@
 #include "../../../include/Systems/ConveyorSystem.h"
 #include "../../../include/Systems/ExtractorSystem.h"
 #include "../../../include/Systems/ProductionSystem.h"
+#include "../../../include/Systems/MapSystem.h"
+#include "../../../include/Systems/StorageSystem.h"
 
 #include "raylib.h"
 
@@ -77,6 +81,16 @@ namespace Engine::Core {
         Systems::CameraSystem::EndWorldDrawing();
 
         Interface::UI::BuildingMenuRenderer::Draw(context);
+        const auto cursor = GetMousePosition();
+        const auto& menu = context->buildingMenu;
+        if (!CheckCollisionPointRec(cursor, menu.toggleButtonBounds) &&
+            (!menu.isOpen || !CheckCollisionPointRec(cursor, menu.panelBounds))) {
+            const auto worldCursor = Systems::CameraSystem::GetWorldMousePosition();
+            const auto tile = Systems::MapSystem::PixelToTile(
+                static_cast<int>(std::floor(worldCursor.x)), static_cast<int>(std::floor(worldCursor.y)));
+            Interface::World::MapRenderer::DrawStorageTooltip(
+                Systems::StorageSystem::GetSummary(context->worldMap, tile), cursor);
+        }
     }
 
     // Pause menu state

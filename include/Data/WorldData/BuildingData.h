@@ -127,7 +127,7 @@ namespace Data::WorldData {
             .maxTier = 1,
             .hasHealth = true,
             .hasInventory = true,
-            .storageCapacity = 32
+            .storageCapacity = 128
         }
     };
 

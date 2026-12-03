@@ -190,6 +190,14 @@ namespace Systems::BuildingSystem {
         Data::WorldData::Map& map,
         Data::WorldData::BuildingId id) {
 
+        return const_cast<Data::WorldData::Building*>(
+            GetBuilding(static_cast<const Data::WorldData::Map&>(map), id));
+    }
+
+    const Data::WorldData::Building* GetBuilding(
+        const Data::WorldData::Map& map,
+        Data::WorldData::BuildingId id) {
+
         for (int i = 0; i < map.buildingCount; ++i) {
             if (map.buildings[i].id == id) {
                 return &map.buildings[i];

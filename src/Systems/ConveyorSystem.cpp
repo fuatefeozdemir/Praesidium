@@ -1,6 +1,7 @@
 #include "../../include/Systems/ConveyorSystem.h"
 #include "../../include/Systems/BuildingSystem.h"
 #include "../../include/Systems/MapSystem.h"
+#include "../../include/Systems/StorageSystem.h"
 #include <algorithm>
 
 namespace {
@@ -103,23 +104,15 @@ namespace {
         }
     }
 
-    bool TryInsertInventoryInput(Map& map, const Building& target, ItemType type) {
+    bool TryInsertFurnaceInput(Map& map, const Building& target, ItemType type) {
         if (target.inventoryIndex < 0 || type == ItemType::NONE) {
             return false;
         }
 
-        const auto& definition = *GetBuildingDefinition(target.type);
+        const auto& capacity = GetBuildingDefinition(target.type)->conveyorInputCapacity;
         auto& inventory = map.inventories[target.inventoryIndex];
-        if (definition.storageCapacity > 0) {
-            if ((type != ItemType::IRON_INGOT && type != ItemType::COPPER_INGOT) ||
-                inventory.GetStoredItemCount() >= definition.storageCapacity) {
-                return false;
-            }
-        } else {
-            const auto& capacity = definition.conveyorInputCapacity;
-            if (type != capacity.type || inventory.items[static_cast<int>(type)] >= capacity.amount) {
-                return false;
-            }
+        if (type != capacity.type || inventory.items[static_cast<int>(type)] >= capacity.amount) {
+            return false;
         }
 
         ++inventory.items[static_cast<int>(type)];
@@ -157,9 +150,12 @@ namespace {
                     }
                     break;
                 }
-                case BuildingType::FURNACE:
+                case BuildingType::FURNACE: {
+                    transferSuccessful = TryInsertFurnaceInput(map, *nextBuilding, frontItem.item.type);
+                    break;
+                }
                 case BuildingType::STORAGE: {
-                    transferSuccessful = TryInsertInventoryInput(map, *nextBuilding, frontItem.item.type);
+                    transferSuccessful = Systems::StorageSystem::TryStore(map, *nextBuilding, frontItem.item.type);
                     break;
                 }
                 case BuildingType::COAL_GENERATOR: {
