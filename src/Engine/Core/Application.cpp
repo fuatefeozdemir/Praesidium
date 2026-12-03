@@ -6,6 +6,7 @@
 
 #include "../../../include/Interface/UI/MainMenuRenderer.h"
 #include "../../../include/Interface/UI/CharacterSetupRenderer.h"
+#include "../../../include/Interface/World/MapRenderer.h"
 
 #include "../../../include/Systems/BuildingSystem.h"
 #include "../../../include/Systems/CameraSystem.h"
@@ -143,6 +144,7 @@ namespace Engine::Core::Application {
         Interface::UI::MainMenuRenderer::Initialize();
         SetupRenderer::Initialize();
         SettingsMenu::Initialize();
+        Interface::World::MapRenderer::Initialize();
 
         auto* gameContext = new Data::CoreData::GameContext();
         gameContext->settings = UserSettingsStore::Load();
@@ -238,6 +240,7 @@ namespace Engine::Core::Application {
         SetupRenderer::Close();
         SettingsMenu::Close();
         Interface::UI::MainMenuRenderer::Close();
+        Interface::World::MapRenderer::Close();
 
         delete gameContext;
 

@@ -8,6 +8,9 @@
 
 namespace Interface::World::MapRenderer {
 
+    void Initialize();
+    void Close();
+
     // Draws the entire visible world.
     void Draw(const Data::WorldData::Map& map);
     void DrawBuildingPlacementPreview(const Data::UIData::BuildingMenuState& menu);

@@ -2,11 +2,14 @@
 #include "../../../include/Engine/Core/UserSettingsStore.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 
 #include "raylib.h"
 #include "../../../include/Engine/Config/WorldConfig.h"
 
 #include "../../../include/Systems/ChunkSystem.h"
+#include "../../../include/Systems/CameraSystem.h"
 #include "../../../include/Systems/BuildingSystem.h"
 #include "../../../include/Systems/InteractionSystem.h"
 #include "../../../include/Systems/PowerSystem.h"
@@ -14,6 +17,29 @@
 namespace {
 
     constexpr float TILE_SIZE_PIXELS = Engine::Config::TILE_SIZE;
+    constexpr float TEXEL_TILE_SIZE = 32.0f;
+    Texture2D stoneTiles{};
+    Texture2D ironOre{};
+    Texture2D coalOre{};
+
+    Texture2D LoadTerrainTexture(const char* path, int size) {
+        Texture2D texture = LoadTexture(path);
+        if (texture.id != 0) {
+            if (texture.width != size || texture.height != size) {
+                TraceLog(LOG_WARNING, "Unexpected terrain texture size: %s", path);
+                UnloadTexture(texture);
+                return {};
+            }
+            SetTextureFilter(texture, TEXTURE_FILTER_POINT);
+        }
+        return texture;
+    }
+
+    std::uint32_t TileVariation(int x, int y) {
+        const auto hash = static_cast<std::uint32_t>(x) * 0x9e3779b1u ^
+                          static_cast<std::uint32_t>(y) * 0x85ebca6bu;
+        return (hash ^ (hash >> 16)) * 0x7feb352du;
+    }
 
     Vector2 GetBuildingCenter(const Data::WorldData::Building& building) {
         return {(building.position.x + building.size.x * 0.5f) * TILE_SIZE_PIXELS,
@@ -65,82 +91,60 @@ namespace {
         }
     }
 
-    void DrawFloor(
-        const Data::WorldData::Tile& tile,
-        float posX,
-        float posY) {
-
-        Color color = DARKGRAY;
-
-        switch (tile.floor) {
-
-            case Data::WorldData::FloorType::DIRT:
-                color = BROWN;
-                break;
-
-            case Data::WorldData::FloorType::SAND:
-                color = YELLOW;
-                break;
-
-            case Data::WorldData::FloorType::WATER:
-                color = BLUE;
-                break;
-
-            default:
-                break;
+    void DrawFloor(const Data::WorldData::Tile& tile, Rectangle bounds, std::uint32_t variation) {
+        using Data::WorldData::FloorType;
+        if (tile.floor == FloorType::STONE && stoneTiles.id != 0) {
+            const Rectangle source{(variation & 1u) * TEXEL_TILE_SIZE,
+                                   ((variation >> 1) & 1u) * TEXEL_TILE_SIZE,
+                                   TEXEL_TILE_SIZE, TEXEL_TILE_SIZE};
+            DrawTexturePro(stoneTiles, source, bounds, {}, 0, WHITE);
+            return;
         }
 
-        DrawRectangleRec(
-            { posX, posY, TILE_SIZE_PIXELS, TILE_SIZE_PIXELS },
-            color
-        );
-
-        // TODO: Move grid rendering to the debug renderer.
-        DrawRectangleLinesEx(
-            { posX, posY, TILE_SIZE_PIXELS, TILE_SIZE_PIXELS },
-            1.0f,
-            Fade(BLACK, 0.1f)
-        );
+        Color color = DARKGRAY;
+        switch (tile.floor) {
+            case FloorType::DIRT: color = BROWN; break;
+            case FloorType::SAND: color = YELLOW; break;
+            case FloorType::WATER: color = BLUE; break;
+            default: break;
+        }
+        DrawRectangleRec(bounds, color);
+        DrawRectangleLinesEx(bounds, 1.0f, Fade(BLACK, 0.1f));
     }
 
-    void DrawOre(
-        const Data::WorldData::Tile& tile,
-        float posX,
-        float posY) {
-
-        if (tile.ore == Data::WorldData::ItemType::NONE) {
+    void DrawOre(const Data::WorldData::Tile& tile, Rectangle bounds, std::uint32_t variation) {
+        using Data::WorldData::ItemType;
+        if (tile.ore == ItemType::NONE) {
             return;
         }
 
         Color color = MAGENTA;
-
+        Texture2D texture{};
         switch (tile.ore) {
-
-            case Data::WorldData::ItemType::IRON_ORE:
+            case ItemType::IRON_ORE:
                 color = ORANGE;
+                texture = ironOre;
                 break;
-
-            case Data::WorldData::ItemType::COAL:
+            case ItemType::COAL:
                 color = BLACK;
+                texture = coalOre;
                 break;
-
             default:
                 break;
         }
 
+        const float halfTile = TILE_SIZE_PIXELS / 2.0f;
+        if (texture.id != 0) {
+            constexpr Rectangle source{0, 0, TEXEL_TILE_SIZE, TEXEL_TILE_SIZE};
+            const float rotation = ((variation >> 29) & 3u) * 90.0f;
+            DrawTexturePro(texture, source, {bounds.x + halfTile, bounds.y + halfTile, bounds.width, bounds.height},
+                           {halfTile, halfTile}, rotation, WHITE);
+            return;
+        }
         const float padding = TILE_SIZE_PIXELS / 4.0f;
-        const float size = TILE_SIZE_PIXELS / 2.0f;
-
-        DrawRectangleRec(
-            {
-                posX + padding,
-                posY + padding,
-                size,
-                size
-            },
-            color
-        );
+        DrawRectangleRec({bounds.x + padding, bounds.y + padding, halfTile, halfTile}, color);
     }
+
 
     void DrawBuilding(
         const Data::WorldData::Map& map,
@@ -243,28 +247,27 @@ namespace {
         }
     }
 
-    void DrawChunk(const Data::WorldData::Chunk& chunk) {
+    void DrawChunk(const Data::WorldData::Chunk& chunk, Rectangle view) {
+        constexpr int size = Data::WorldData::CHUNK_SIZE;
+        const int originX = chunk.position.x * size;
+        const int originY = chunk.position.y * size;
+        const int startX = std::clamp(static_cast<int>(std::floor(view.x / TILE_SIZE_PIXELS)) - originX, 0, size);
+        const int startY = std::clamp(static_cast<int>(std::floor(view.y / TILE_SIZE_PIXELS)) - originY, 0, size);
+        const int endX = std::clamp(static_cast<int>(std::ceil((view.x + view.width) / TILE_SIZE_PIXELS)) - originX, 0, size);
+        const int endY = std::clamp(static_cast<int>(std::ceil((view.y + view.height) / TILE_SIZE_PIXELS)) - originY, 0, size);
 
-        for (int i = 0; i < Data::WorldData::CHUNK_SIZE * Data::WorldData::CHUNK_SIZE; ++i) {
-
-            const auto& tile = chunk.tiles[i];
-
-            const int localX = i % Data::WorldData::CHUNK_SIZE;
-            const int localY = i / Data::WorldData::CHUNK_SIZE;
-
-            const int worldX =
-                chunk.position.x * Data::WorldData::CHUNK_SIZE + localX;
-
-            const int worldY =
-                chunk.position.y * Data::WorldData::CHUNK_SIZE + localY;
-
-            const float posX = worldX * TILE_SIZE_PIXELS;
-            const float posY = worldY * TILE_SIZE_PIXELS;
-
-            DrawFloor(tile, posX, posY);
-            DrawOre(tile, posX, posY);
+        for (int y = startY; y < endY; ++y) {
+            for (int x = startX; x < endX; ++x) {
+                const auto& tile = chunk.tiles[y * size + x];
+                const auto variation = TileVariation(originX + x, originY + y);
+                const Rectangle bounds{(originX + x) * TILE_SIZE_PIXELS, (originY + y) * TILE_SIZE_PIXELS,
+                                       TILE_SIZE_PIXELS, TILE_SIZE_PIXELS};
+                DrawFloor(tile, bounds, variation);
+                DrawOre(tile, bounds, variation);
+            }
         }
     }
+
 
     Data::CoreData::Vector2Int GetTooltipPosition(Vector2 cursor, int width, int height) {
         constexpr int gap = 14;
@@ -286,6 +289,20 @@ namespace {
 } // namespace
 
 namespace Interface::World::MapRenderer {
+
+    void Initialize() {
+        stoneTiles = LoadTerrainTexture(ASSETS_DIR "textures/terrain/stone_tiles.png", 64);
+        ironOre = LoadTerrainTexture(ASSETS_DIR "textures/terrain/iron_ore.png", 32);
+        coalOre = LoadTerrainTexture(ASSETS_DIR "textures/terrain/coal.png", 32);
+    }
+
+    void Close() {
+        for (const auto texture : {stoneTiles, ironOre, coalOre}) {
+            if (texture.id != 0) {
+                UnloadTexture(texture);
+            }
+        }
+    }
 
     void DrawPowerCables(const Data::WorldData::Map& map, const Data::UIData::PowerWiringState& wiring) {
         namespace Buildings = Systems::BuildingSystem;
@@ -443,9 +460,9 @@ namespace Interface::World::MapRenderer {
 
     void Draw(const Data::WorldData::Map& map) {
 
-        // Draw only chunks inside the current camera view.
+        const Rectangle view = Systems::CameraSystem::GetViewBounds();
         for (const auto* chunk : Systems::ChunkSystem::GetVisibleChunks()) {
-            DrawChunk(*chunk);
+            DrawChunk(*chunk, view);
         }
 
         DrawBuildings(map);
