@@ -14,21 +14,22 @@ namespace {
     namespace Bay = Interface::UI::LaunchBayRenderer;
     using Data::EntityData::BodyColor;
 
-    constexpr float WIDTH = 850.0f;
-    constexpr float HEIGHT = 451.0f;
+    constexpr float WIDTH = 1120.0f;
+    constexpr float HEIGHT = 630.0f;
     constexpr int NAME_LIMIT = 24;
-    constexpr Color BACKGROUND{23, 30, 32, 255};
-    constexpr Color FIELD{29, 38, 39, 255};
-    constexpr Color LINE{65, 78, 78, 255};
+    constexpr Color BACKGROUND{12, 17, 21, 255};
+    constexpr Color FIELD{20, 29, 33, 255};
+    constexpr Color LINE{73, 89, 89, 255};
     constexpr Color TEXT{239, 239, 227, 255};
     constexpr Color MUTED{166, 178, 173, 255};
     constexpr Color ACCENT{232, 178, 110, 255};
 
-    constexpr Rectangle NAME_FIELD{0, 172, 338, 44};
-    constexpr Rectangle PREVIEW{394, 0, 456, 353};
-    constexpr Rectangle BACK{0, 403, 78, 46};
-    constexpr Rectangle DEPLOY{664, 403, 186, 46};
-    constexpr Rectangle SKIP{690, 403, 160, 46};
+    constexpr Rectangle CONSOLE{30, 88, 354, 487};
+    constexpr Rectangle NAME_FIELD{61, 247, 289, 45};
+    constexpr Rectangle PREVIEW{428, 91, 629, 385};
+    constexpr Rectangle BACK{61, 508, 68, 48};
+    constexpr Rectangle DEPLOY{164, 508, 186, 48};
+    constexpr Rectangle SKIP{190, 508, 160, 48};
 
     struct ColorOption {
         BodyColor value;
@@ -37,14 +38,14 @@ namespace {
     };
 
     constexpr ColorOption PALETTE[]{
-        {BodyColor::OCHRE, "Oker", {0, 261, 44, 44}},
-        {BodyColor::STEEL_BLUE, "Mavi", {52, 261, 44, 44}},
-        {BodyColor::MOSS, "Yeşil", {104, 261, 44, 44}},
-        {BodyColor::RUST, "Kızıl", {156, 261, 44, 44}},
-        {BodyColor::IVORY, "Fildişi", {0, 310, 44, 44}},
-        {BodyColor::LAVENDER, "Mor", {52, 310, 44, 44}},
-        {BodyColor::TEAL, "Turkuaz", {104, 310, 44, 44}},
-        {BodyColor::GRAPHITE, "Grafit", {156, 310, 44, 44}},
+        {BodyColor::OCHRE, "Oker", {61, 355, 44, 44}},
+        {BodyColor::STEEL_BLUE, "Mavi", {112, 355, 44, 44}},
+        {BodyColor::MOSS, "Yeşil", {163, 355, 44, 44}},
+        {BodyColor::RUST, "Kızıl", {214, 355, 44, 44}},
+        {BodyColor::IVORY, "Fildişi", {61, 406, 44, 44}},
+        {BodyColor::LAVENDER, "Mor", {112, 406, 44, 44}},
+        {BodyColor::TEAL, "Turkuaz", {163, 406, 44, 44}},
+        {BodyColor::GRAPHITE, "Grafit", {214, 406, 44, 44}},
     };
 
     Font font{};
@@ -53,7 +54,7 @@ namespace {
     Camera2D GetLayout() {
         const auto width = static_cast<float>(GetScreenWidth());
         const auto height = static_cast<float>(GetScreenHeight());
-        const float scale = std::max(0.01f, std::min({(width - 28) / WIDTH, (height - 28) / HEIGHT, 1.2f}));
+        const float scale = std::max(0.01f, std::min(width / WIDTH, height / HEIGHT));
         return {{width / 2, height / 2}, {WIDTH / 2, HEIGHT / 2}, 0, scale};
     }
 
@@ -66,25 +67,111 @@ namespace {
         DrawRectangleLinesEx(bounds, 1, border);
     }
 
+    void DrawBezel(Rectangle bounds, float corner, Color color, Color edge) {
+        const float x = bounds.x;
+        const float y = bounds.y;
+        const float right = x + bounds.width;
+        const float bottom = y + bounds.height;
+        const Vector2 outline[]{
+            {x + corner, y}, {x, y + corner}, {x, bottom - corner}, {x + corner, bottom},
+            {right - corner, bottom}, {right, bottom - corner}, {right, y + corner}, {right - corner, y}
+        };
+
+        DrawTriangleFan(outline, 8, color);
+        for (int i = 0; i < 8; ++i) {
+            DrawLineEx(outline[i], outline[(i + 1) % 8], 1.3f, edge);
+        }
+    }
+
+    void DrawCabin() {
+        DrawRectangleGradientV(0, 0, static_cast<int>(WIDTH), static_cast<int>(HEIGHT),
+                               {34, 45, 47, 255}, BACKGROUND);
+        const Vector2 canopy[]{{0, 0}, {0, 72}, {200, 43}, {912, 43}, {WIDTH, 72}, {WIDTH, 0}};
+        DrawTriangleFan(canopy, 6, {15, 23, 27, 255});
+        DrawLineEx({0, 74}, {200, 45}, 3, LINE);
+        DrawLineEx({200, 45}, {912, 45}, 3, LINE);
+        DrawLineEx({912, 45}, {WIDTH, 74}, 3, LINE);
+        DrawRectangleGradientV(221, 32, 675, 56, {250, 188, 108, 35}, BLANK);
+        DrawRectangleRec({221, 30, 675, 4}, {169, 128, 82, 255});
+        DrawRectangleRec({221, 30, 675, 1}, {247, 205, 145, 255});
+
+        const Vector2 deck[]{{0, 529}, {0, HEIGHT}, {WIDTH, HEIGHT}, {WIDTH, 517}, {619, 493}};
+        DrawTriangleFan(deck, 5, {25, 35, 38, 255});
+        DrawLineEx({0, 529}, {619, 493}, 2, LINE);
+        DrawLineEx({619, 493}, {WIDTH, 517}, 2, LINE);
+        DrawLineEx({397, 557}, {WIDTH, 580}, 2, {46, 60, 62, 255});
+        DrawBezel({770, 521, 279, 39}, 14, {17, 25, 28, 255}, {42, 56, 58, 255});
+        for (int i = 0; i < 8; ++i) {
+            const float x = 792.0f + 19 * i;
+            DrawLineEx({x, 531}, {x + 8, 550}, 3, {51, 65, 67, 255});
+        }
+        DrawRectangleRec({973, 539, 51, 3}, {113, 154, 138, 255});
+
+        DrawBezel({CONSOLE.x + 3, CONSOLE.y + 9, CONSOLE.width, CONSOLE.height},
+                  24, {9, 15, 18, 255}, BACKGROUND);
+        DrawBezel(CONSOLE, 24, {41, 54, 55, 255}, LINE);
+        DrawBezel({44, 102, 325, 460}, 15, {23, 33, 36, 255}, {16, 25, 27, 255});
+        DrawLineEx({72, 113}, {340, 113}, 1.4f, {64, 84, 82, 255});
+        DrawRectangleRec({62, 123, 27, 2}, ACCENT);
+        DrawLineEx({61, 490}, {350, 490}, 1.0f, LINE);
+        for (const float y : {114.0f, 549.0f}) {
+            DrawCircleV({42, y}, 2.4f, BACKGROUND);
+            DrawCircleV({373, y}, 2.4f, BACKGROUND);
+        }
+    }
+
     void DrawActions(Vector2 mouse, bool canDeploy) {
         const bool hover = canDeploy && CheckCollisionPointRec(mouse, DEPLOY);
+        DrawRectangleRec({DEPLOY.x, DEPLOY.y + 4, DEPLOY.width, DEPLOY.height}, {12, 20, 22, 255});
         DrawRectangleRec(DEPLOY, canDeploy ? (hover ? TEXT : ACCENT) : FIELD);
-        Label("İnişi başlat", {DEPLOY.x + 18, DEPLOY.y + 13}, 18,
+        DrawRectangleLinesEx(DEPLOY, 1, canDeploy ? TEXT : LINE);
+        const float labelWidth = MeasureTextEx(boldFont, "İnişi başlat", 18, 0).x;
+        Label("İnişi başlat", {DEPLOY.x + (DEPLOY.width - labelWidth) * 0.5f, DEPLOY.y + 13}, 18,
               canDeploy ? BACKGROUND : MUTED, boldFont);
-        Label("Enter", {DEPLOY.x + 130, DEPLOY.y + 15}, 14,
-              canDeploy ? BACKGROUND : MUTED, font);
         Label("Geri", {BACK.x, BACK.y + 13}, 18,
               CheckCollisionPointRec(mouse, BACK) ? ACCENT : MUTED, boldFont);
     }
 
     void DrawBay(Camera2D layout, BodyColor color, float progress) {
+        const auto& window = PREVIEW;
+        const float right = window.x + window.width;
+        const float floor = window.y + window.height;
+        constexpr float chamfer = 43;
+        constexpr Color seal{14, 23, 26, 255};
+        DrawBezel({window.x - 24, window.y - 25, window.width + 49, window.height + 56},
+                  47, {47, 62, 63, 255}, {87, 103, 100, 255});
+        DrawBezel({window.x - 10, window.y - 10, window.width + 20, window.height + 20},
+                  19, seal, {16, 25, 27, 255});
+
         const Vector2 topLeft = GetWorldToScreen2D({PREVIEW.x, PREVIEW.y}, layout);
         BeginScissorMode(static_cast<int>(topLeft.x), static_cast<int>(topLeft.y),
                          static_cast<int>(PREVIEW.width * layout.zoom),
                          static_cast<int>(PREVIEW.height * layout.zoom));
-        Bay::Draw(PREVIEW, color, progress);
+        Bay::DrawExterior(PREVIEW, progress);
         EndScissorMode();
-        DrawRectangleLinesEx(PREVIEW, 1, LINE);
+
+        DrawTriangle({window.x, window.y}, {window.x, window.y + chamfer}, {window.x + chamfer, window.y}, seal);
+        DrawTriangle({right, window.y}, {right - chamfer, window.y}, {right, window.y + chamfer}, seal);
+        DrawTriangle({window.x, floor}, {window.x + chamfer, floor}, {window.x, floor - chamfer}, seal);
+        DrawTriangle({right, floor}, {right, floor - chamfer}, {right - chamfer, floor}, seal);
+        const Vector2 reflection[]{
+            {window.x + 95, window.y + 7}, {window.x + 52, window.y + 93},
+            {window.x + 71, window.y + 93}, {window.x + 114, window.y + 7}
+        };
+        DrawTriangleFan(reflection, 4, {176, 202, 189, 13});
+        const Vector2 trim[]{
+            {window.x + chamfer, window.y}, {window.x, window.y + chamfer},
+            {window.x, floor - chamfer}, {window.x + chamfer, floor},
+            {right - chamfer, floor}, {right, floor - chamfer},
+            {right, window.y + chamfer}, {right - chamfer, window.y}
+        };
+        for (int i = 0; i < 8; ++i) {
+            DrawLineEx(trim[i], trim[(i + 1) % 8], 2, {102, 121, 115, 255});
+        }
+        DrawLineEx({window.x + 80, window.y + 3}, {right - 80, window.y + 3},
+                   2, Fade(ACCENT, 0.31f));
+        DrawLineEx({window.x + 70, floor + 15}, {right - 70, floor + 15}, 2, {69, 85, 84, 255});
+        Bay::DrawLauncher(PREVIEW, color, progress);
     }
 
     bool CanDeploy(const std::string& name) {
@@ -180,11 +267,11 @@ namespace Interface::UI::CharacterSetupRenderer {
         const Vector2 mouse = GetScreenToWorld2D(GetMousePosition(), layout);
         ClearBackground(BACKGROUND);
         BeginMode2D(layout);
-        Label("İniş hazırlığı", {0, 8}, 48, TEXT, boldFont);
-        Label("İlk koloninin altyapısını yeniden kur", {0, 85}, 18, MUTED, font);
-        Label("ve Praesidium Shield ağını devreye al.", {0, 111}, 18, MUTED, font);
+        DrawCabin();
+        DrawBay(layout, form.bodyColor, 0);
+        Label("İniş hazırlığı", {61, 140}, 38, TEXT, boldFont);
 
-        Label("Karakter adı", {0, 148}, 16, TEXT, boldFont);
+        Label("Karakter adı", {61, 223}, 16, TEXT, boldFont);
         Box(NAME_FIELD, FIELD, form.editingName ? ACCENT : LINE);
         constexpr float nameX = NAME_FIELD.x + 13;
         float caretX = nameX;
@@ -200,10 +287,7 @@ namespace Interface::UI::CharacterSetupRenderer {
             DrawRectangleRec({caretX, NAME_FIELD.y + 12, 1, 20}, ACCENT);
         }
 
-        DrawBay(layout, form.bodyColor, 0);
-        Label("Fırlatma yuvası", {PREVIEW.x, 365}, 15, MUTED, font);
-
-        Label("Gövde rengi", {0, 237}, 16, TEXT, boldFont);
+        Label("Gövde rengi", {61, 330}, 16, TEXT, boldFont);
         for (const auto& option : PALETTE) {
             const bool selected = option.value == form.bodyColor;
             const bool hovered = CheckCollisionPointRec(mouse, option.hitbox);
@@ -215,11 +299,10 @@ namespace Interface::UI::CharacterSetupRenderer {
             }
             DrawCircleV(center, 16, Body::GetBodyColor(option.value));
             if (selected) {
-                Label(option.label, {223, 274}, 16, MUTED, font);
+                Label(option.label, {270, 370}, 16, MUTED, font);
             }
         }
 
-        DrawLineV({0, 391}, {WIDTH, 391}, LINE);
         DrawActions(mouse, CanDeploy(form.name));
         EndMode2D();
     }
@@ -229,12 +312,12 @@ namespace Interface::UI::CharacterSetupRenderer {
         const Vector2 mouse = GetScreenToWorld2D(GetMousePosition(), layout);
         ClearBackground(BACKGROUND);
         BeginMode2D(layout);
-        const char* status = progress < 0.23f ? "Yuva açılıyor" : "Kapsül yolda";
-        Label(status, {0, 94}, 42, TEXT, boldFont);
-        DrawRectangleRec({0, 178, 266, 3}, LINE);
-        DrawRectangleRec({0, 178, 266 * progress, 3}, ACCENT);
+        DrawCabin();
         DrawBay(layout, form.bodyColor, progress);
-        DrawLineV({0, 391}, {WIDTH, 391}, LINE);
+        const char* status = progress < 0.23f ? "Yuva açılıyor" : "Kapsül yolda";
+        Label(status, {61, 207}, 38, TEXT, boldFont);
+        DrawRectangleRec({61, 282, 289, 3}, LINE);
+        DrawRectangleRec({61, 282, 289 * progress, 3}, ACCENT);
         Box(SKIP, CheckCollisionPointRec(mouse, SKIP) ? FIELD : BACKGROUND, LINE);
         Label("Atla", {SKIP.x + 15, SKIP.y + 12}, 18, TEXT, boldFont);
         Label("Esc", {SKIP.x + 112, SKIP.y + 14}, 15, MUTED, font);

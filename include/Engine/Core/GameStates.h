@@ -36,6 +36,7 @@ namespace Engine::Core {
         Interface::UI::CharacterSetupRenderer::Form form;
         std::optional<float> launchElapsed;
         Sound releaseSound{};
+        Music shipHum{};
     };
 
     // Active simulation state

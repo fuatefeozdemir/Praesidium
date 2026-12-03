@@ -52,17 +52,29 @@ namespace Engine::Core {
     void CharacterSetupState::Initialize() {
         if (IsAudioDeviceReady()) {
             releaseSound = LoadSound(ASSETS_DIR "sounds/capsule_release.wav");
+            shipHum = LoadMusicStream(ASSETS_DIR "sounds/ship_hum.wav");
+            if (IsMusicValid(shipHum)) {
+                shipHum.looping = true;
+                SetMusicVolume(shipHum, 0.28f);
+            }
         }
     }
 
     void CharacterSetupState::Reset() {
         form = {};
         launchElapsed.reset();
+        if (IsMusicValid(shipHum)) {
+            PlayMusicStream(shipHum);
+        }
     }
 
     void CharacterSetupState::Update(Data::CoreData::GameContext* context) {
         using namespace Interface::UI::CharacterSetupRenderer;
         using Data::CoreData::AppState;
+
+        if (IsMusicValid(shipHum)) {
+            UpdateMusicStream(shipHum);
+        }
 
         if (launchElapsed) {
             const float previousElapsed = *launchElapsed;
@@ -70,6 +82,9 @@ namespace Engine::Core {
             if (*launchElapsed == LaunchTiming::DURATION_SECONDS || SkipLaunchRequested()) {
                 if (IsSoundValid(releaseSound) && IsSoundPlaying(releaseSound)) {
                     StopSound(releaseSound);
+                }
+                if (IsMusicValid(shipHum)) {
+                    StopMusicStream(shipHum);
                 }
                 *launchElapsed = LaunchTiming::DURATION_SECONDS;
                 context->player.name = form.name;
@@ -84,6 +99,9 @@ namespace Engine::Core {
 
         switch (UpdateForm(form)) {
             case Action::BACK:
+                if (IsMusicValid(shipHum)) {
+                    StopMusicStream(shipHum);
+                }
                 context->currentState = AppState::MAIN_MENU;
                 break;
             case Action::DEPLOY:
@@ -104,6 +122,9 @@ namespace Engine::Core {
     }
 
     void CharacterSetupState::Close() {
+        if (IsMusicValid(shipHum)) {
+            UnloadMusicStream(shipHum);
+        }
         if (IsSoundValid(releaseSound)) {
             UnloadSound(releaseSound);
         }
