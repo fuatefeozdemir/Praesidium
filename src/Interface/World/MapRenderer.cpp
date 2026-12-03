@@ -113,6 +113,7 @@ namespace {
     }
 
     void DrawBuilding(
+        const Data::WorldData::Map& map,
         const Data::WorldData::Building& building,
         float posX,
         float posY,
@@ -140,6 +141,9 @@ namespace {
             case Data::WorldData::BuildingType::SPLITTER:
                 color = DARKPURPLE;
                 break;
+            case Data::WorldData::BuildingType::STORAGE:
+                color = DARKGREEN;
+                break;
 
             default:
                 break;
@@ -157,6 +161,18 @@ namespace {
         );
         if (IsConveyorJunction(building.type)) {
             DrawJunctionPorts({posX, posY, width, height}, building.type, building.direction);
+        } else if (building.type == Data::WorldData::BuildingType::STORAGE && building.inventoryIndex >= 0) {
+            const int count = map.inventories[building.inventoryIndex].GetStoredItemCount();
+            const int capacity = GetBuildingDefinition(building.type)->storageCapacity;
+            constexpr int fontSize = 10;
+            const char* label = TextFormat("%d/%d", count, capacity);
+            DrawText(
+                label,
+                static_cast<int>(posX + (width - MeasureText(label, fontSize)) * 0.5f),
+                static_cast<int>(posY + (height - fontSize) * 0.5f),
+                fontSize,
+                count >= capacity ? GOLD : RAYWHITE
+            );
         }
     }
 
@@ -178,6 +194,7 @@ namespace {
             }
 
             DrawBuilding(
+                map,
                 building,
                 building.position.x * TILE_SIZE_PIXELS,
                 building.position.y * TILE_SIZE_PIXELS,

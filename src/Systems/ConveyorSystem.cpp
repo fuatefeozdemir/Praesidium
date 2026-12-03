@@ -103,22 +103,26 @@ namespace {
         }
     }
 
-    bool TryInsertFurnaceInput(Map& map, const Building& furnace, ItemType type) {
-        if (furnace.inventoryIndex < 0 || type == ItemType::NONE) {
+    bool TryInsertInventoryInput(Map& map, const Building& target, ItemType type) {
+        if (target.inventoryIndex < 0 || type == ItemType::NONE) {
             return false;
         }
 
-        const auto& capacity = GetBuildingDefinition(BuildingType::FURNACE)->conveyorInputCapacity;
-        if (type != capacity.type) {
-            return false;
+        const auto& definition = *GetBuildingDefinition(target.type);
+        auto& inventory = map.inventories[target.inventoryIndex];
+        if (definition.storageCapacity > 0) {
+            if ((type != ItemType::IRON_INGOT && type != ItemType::COPPER_INGOT) ||
+                inventory.GetStoredItemCount() >= definition.storageCapacity) {
+                return false;
+            }
+        } else {
+            const auto& capacity = definition.conveyorInputCapacity;
+            if (type != capacity.type || inventory.items[static_cast<int>(type)] >= capacity.amount) {
+                return false;
+            }
         }
 
-        auto& count = map.inventories[furnace.inventoryIndex].items[static_cast<int>(type)];
-        if (count >= capacity.amount) {
-            return false;
-        }
-
-        ++count;
+        ++inventory.items[static_cast<int>(type)];
         return true;
     }
 
@@ -153,8 +157,9 @@ namespace {
                     }
                     break;
                 }
-                case BuildingType::FURNACE: {
-                    transferSuccessful = TryInsertFurnaceInput(map, *nextBuilding, frontItem.item.type);
+                case BuildingType::FURNACE:
+                case BuildingType::STORAGE: {
+                    transferSuccessful = TryInsertInventoryInput(map, *nextBuilding, frontItem.item.type);
                     break;
                 }
                 case BuildingType::COAL_GENERATOR: {

@@ -18,7 +18,8 @@ namespace Data::WorldData {
         CONVEYOR_BELT,
         SPLITTER,
         COAL_GENERATOR,
-        MERGER
+        MERGER,
+        STORAGE
         // TODO: Expand with additional buildings.
     };
 
@@ -101,6 +102,11 @@ namespace Data::WorldData {
         bool hasJunction;
         ItemAmount conveyorInputCapacity{};
         int defaultRecipeId = -1;
+        int storageCapacity = 0;
+
+        constexpr bool HasConveyorInput() const {
+            return conveyorInputCapacity.amount > 0 || storageCapacity > 0;
+        }
     };
 
     // TODO: Load building definitions from external data.
@@ -113,7 +119,16 @@ namespace Data::WorldData {
         { BuildingType::CONVEYOR_BELT, {1, 1}, 50,   1,    true,   false, false, false, false,   false,   true,  false },
         { BuildingType::SPLITTER,      {1, 1}, 100,  1,    true,   false, false, false, false,   false,   false, true  },
         { BuildingType::MERGER,        {1, 1}, 100,  1,    true,   false, false, false, false,   false,   false, true  },
-        { BuildingType::COAL_GENERATOR,{3, 3}, 400,  1,    true,   true,  false, false, true,    false,   false, false }
+        { BuildingType::COAL_GENERATOR,{3, 3}, 400,  1,    true,   true,  false, false, true,    false,   false, false },
+        {
+            .type = BuildingType::STORAGE,
+            .defaultSize = {1, 1},
+            .baseHealth = 150,
+            .maxTier = 1,
+            .hasHealth = true,
+            .hasInventory = true,
+            .storageCapacity = 32
+        }
     };
 
     inline const BuildingDefinition* GetBuildingDefinition(BuildingType type) {
@@ -160,6 +175,14 @@ namespace Data::WorldData {
         BuildingId buildingId = -1;
         int items[static_cast<int>(ItemType::MAX_ITEM_COUNT)] = {0};
         int outputItems[static_cast<int>(ItemType::MAX_ITEM_COUNT)] = {0};
+
+        int GetStoredItemCount() const {
+            int count = 0;
+            for (int amount : items) {
+                count += amount;
+            }
+            return count;
+        }
     };
 
     struct ProductionComponent {

@@ -46,6 +46,8 @@ namespace Systems::BuildingMenuSystem {
                          .description = "Iki banttan sirayla esya alir."});
                 addItem({.type = BuildingType::SPLITTER, .name = "Ayirici",
                          .description = "Esyalari acik cikislara dagitir."});
+                addItem({.type = BuildingType::STORAGE, .name = "Depo",
+                         .description = "Banttan gelen kulceleri biriktirir."});
                 break;
             case BuildingCategory::PRODUCTION:
                 addItem({.type = BuildingType::FURNACE, .name = "Firin",

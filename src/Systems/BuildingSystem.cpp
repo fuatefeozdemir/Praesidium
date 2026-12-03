@@ -82,20 +82,20 @@ namespace {
         }
     }
 
-    void ConnectFurnaceInputs(Data::WorldData::Map& map, const Data::WorldData::Building& furnace) {
+    void ConnectInventoryInputs(Data::WorldData::Map& map, const Data::WorldData::Building& building) {
         using Data::WorldData::Direction;
 
-        const auto [left, top] = furnace.position;
-        const int right = left + furnace.size.x - 1;
-        const int bottom = top + furnace.size.y - 1;
+        const auto [left, top] = building.position;
+        const int right = left + building.size.x - 1;
+        const int bottom = top + building.size.y - 1;
 
         for (int x = left; x <= right; ++x) {
-            ConnectInputBelt(map, furnace.id, {x, top}, Direction::NORTH);
-            ConnectInputBelt(map, furnace.id, {x, bottom}, Direction::SOUTH);
+            ConnectInputBelt(map, building.id, {x, top}, Direction::NORTH);
+            ConnectInputBelt(map, building.id, {x, bottom}, Direction::SOUTH);
         }
         for (int y = top; y <= bottom; ++y) {
-            ConnectInputBelt(map, furnace.id, {left, y}, Direction::WEST);
-            ConnectInputBelt(map, furnace.id, {right, y}, Direction::EAST);
+            ConnectInputBelt(map, building.id, {left, y}, Direction::WEST);
+            ConnectInputBelt(map, building.id, {right, y}, Direction::EAST);
         }
     }
 
@@ -138,7 +138,8 @@ namespace {
             auto* frontBuilding = Systems::BuildingSystem::GetBuilding(map, frontTile->buildingId);
 
             if (frontBuilding) {
-                if (frontBuilding->type == Data::WorldData::BuildingType::FURNACE) {
+                const auto* definition = GetBuildingDefinition(frontBuilding->type);
+                if (definition && definition->HasConveyorInput()) {
                     conveyor.nextBuildingId = frontBuilding->id;
                 } else if (IsConveyorJunction(frontBuilding->type)) {
                     const auto ports = GetJunctionPorts(frontBuilding->type, frontBuilding->direction);
@@ -344,8 +345,8 @@ namespace Systems::BuildingSystem {
             UpdateConveyorConnections(map, newBuilding);
         } else if (definition->hasJunction) {
             ConnectJunction(map, newBuilding);
-        } else if (type == Data::WorldData::BuildingType::FURNACE) {
-            ConnectFurnaceInputs(map, newBuilding);
+        } else if (definition->HasConveyorInput()) {
+            ConnectInventoryInputs(map, newBuilding);
         }
 
         return newId;
