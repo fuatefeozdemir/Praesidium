@@ -1,4 +1,5 @@
 #include "../../../include/Interface/UI/MainMenuRenderer.h"
+#include "../../../include/Interface/UI/MenuTheme.h"
 
 #include <algorithm>
 #include <cmath>
@@ -6,6 +7,8 @@
 #include "raylib.h"
 
 namespace {
+
+    namespace Theme = Interface::UI::MenuTheme;
 
     constexpr int BUTTON_WIDTH = 400;
     constexpr int BUTTON_HEIGHT = 60;
@@ -21,13 +24,10 @@ namespace {
     constexpr float TITLE_POS_Y = 120.0f;
 
     constexpr Color PANEL_COLOR = { 10, 15, 30, 210 };
-    constexpr Color TEXT_NORMAL = { 100, 120, 140, 255 };
-    constexpr Color TEXT_HOVER = { 255, 255, 255, 255 };
 
     constexpr float HOVER_ANIMATION_SPEED = 10.0f;
     constexpr float HOVER_MAX_SHIFT = 8.0f;
     constexpr int HOVER_LINE_Y_OFFSET = 10;
-    constexpr int HOVER_LINE_THICKNESS = 2;
 
     constexpr float PARALLAX_MAX_OFFSET_X = 20.0f;
     constexpr float PARALLAX_MAX_OFFSET_Y = 10.0f;
@@ -174,7 +174,7 @@ namespace {
         const float hoverOffset = state.hoverAmount * HOVER_MAX_SHIFT;
         const float currentX = bounds.x - hoverOffset;
 
-        const Color currentColor = LerpColor(TEXT_NORMAL, TEXT_HOVER, state.hoverAmount);
+        const Color currentColor = LerpColor(Theme::LABEL, Theme::IVORY, state.hoverAmount);
 
         const Vector2 textPosition = {
             currentX + (bounds.width - state.textSize.x) / 2.0f,
@@ -183,18 +183,11 @@ namespace {
 
         if (state.hoverAmount > 0.0f) {
 
-            const float lineWidth = bounds.width * 0.5f * state.hoverAmount;
-            const float lineX = currentX + (bounds.width - lineWidth) / 2.0f;
+            Theme::DrawFocusRule(currentX + bounds.width * 0.5f,
+                                 bounds.y + bounds.height - HOVER_LINE_Y_OFFSET,
+                                 bounds.width * 0.5f, state.hoverAmount);
 
-            DrawRectangle(
-                static_cast<int>(std::round(lineX)),
-                static_cast<int>(std::round(bounds.y + bounds.height - HOVER_LINE_Y_OFFSET)),
-                static_cast<int>(std::round(lineWidth)),
-                HOVER_LINE_THICKNESS,
-                currentColor
-            );
-
-            const Color cursorColor = { currentColor.r, currentColor.g, currentColor.b, static_cast<unsigned char>(255 * state.hoverAmount) };
+            const Color cursorColor = Fade(Theme::BRASS, state.hoverAmount);
 
             DrawTextEx(
                 buttonFont,
@@ -238,18 +231,7 @@ namespace Interface::UI::MainMenuRenderer {
 
     void Initialize() {
 
-        themeFont = LoadFontEx(
-            ASSETS_DIR "fonts/theme_font.ttf",
-            96,
-            nullptr,
-            0
-        );
-
-        SetTextureFilter(
-            themeFont.texture,
-            TEXTURE_FILTER_BILINEAR
-        );
-
+        themeFont = Theme::LoadHeadingFont(96);
         buttonFont = GetFontDefault();
 
         backgroundTexture = LoadTexture(
@@ -376,7 +358,7 @@ namespace Interface::UI::MainMenuRenderer {
             },
             TITLE_FONT_SIZE,
             TITLE_SPACING,
-            TEXT_HOVER
+            Theme::IVORY
         );
 
         for (int i = 0; i < BUTTON_COUNT; ++i) {
