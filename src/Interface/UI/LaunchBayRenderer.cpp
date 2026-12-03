@@ -26,11 +26,11 @@ namespace {
         return t * t * (3 - 2 * t);
     }
 
-    Vector2 ReleaseShake(float progress) {
+    Vector2 ReleaseShake(float progress, float strength) {
         constexpr float shakeDuration = 0.22f;
         const float elapsed = (progress - LaunchTiming::RELEASE_PROGRESS) * LaunchTiming::DURATION_SECONDS;
         const float phase = std::clamp(elapsed / shakeDuration, 0.0f, 1.0f);
-        const float falloff = (1 - phase) * (1 - phase);
+        const float falloff = strength * (1 - phase) * (1 - phase);
         return {3.4f * falloff * std::sin(phase * 16), 2.3f * falloff * std::sin(phase * 21)};
     }
 
@@ -106,6 +106,19 @@ namespace {
         }
     }
 
+    void DrawHatch(Vector2 center, float opening) {
+        const Rectangle rim{center.x - 96, center.y - 32, 192, 62};
+        DrawRectangleRounded(rim, 0.2f, 6, RAIL);
+        DrawRectangleRounded({rim.x + 4, rim.y + 4, rim.width - 8, rim.height - 8}, 0.2f, 6, SPACE);
+        const float panelWidth = 89 - 68 * opening;
+        const Rectangle left{center.x - 92, center.y - 26, panelWidth, 50};
+        const Rectangle right{center.x + 92 - panelWidth, center.y - 26, panelWidth, 50};
+        DrawRectangleRec(left, STEEL);
+        DrawRectangleRec(right, STEEL);
+        DrawLineEx({left.x + left.width, left.y + 4}, {left.x + left.width, left.y + 45}, 2, AMBER);
+        DrawLineEx({right.x, right.y + 4}, {right.x, right.y + 45}, 2, AMBER);
+    }
+
     void DrawCapsule(Vector2 position, BodyColor color, float scale, float thrust) {
         if (thrust > 0) {
             const Vector2 tail{position.x - 47 * scale, position.y + 31 * scale};
@@ -142,20 +155,21 @@ namespace Interface::UI::LaunchBayRenderer {
         }
     }
 
-    void DrawExterior(Rectangle viewport, float progress) {
-        const Vector2 shake = ReleaseShake(progress);
+    void DrawExterior(Rectangle viewport, float progress, float shakeStrength) {
+        const Vector2 shake = ReleaseShake(progress, shakeStrength);
         viewport.x += shake.x;
         viewport.y += shake.y;
         DrawSpace(viewport, PlanetCenter(viewport));
     }
 
-    void DrawLauncher(Rectangle viewport, BodyColor color, float progress) {
+    void DrawLauncher(Rectangle viewport, BodyColor color, float progress, float shakeStrength) {
         const float opening = Ease(progress / 0.23f);
         const float sinceRelease = progress - LaunchTiming::RELEASE_PROGRESS;
         const float flight = Ease(sinceRelease / 0.69f);
         const Vector2 cradle{viewport.x + 178, viewport.y + viewport.height + 62};
         const Vector2 destination = PlanetCenter(viewport);
-        const Vector2 shake = ReleaseShake(progress);
+        const Vector2 shake = ReleaseShake(progress, shakeStrength);
+        DrawHatch({cradle.x + 24, viewport.y + viewport.height - 13}, opening);
         DrawCradle(cradle, opening);
         const Vector2 capsule{
             cradle.x + (destination.x - cradle.x + shake.x) * flight,

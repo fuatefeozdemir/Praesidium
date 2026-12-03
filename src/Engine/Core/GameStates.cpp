@@ -1,4 +1,5 @@
 #include "../../../include/Engine/Core/GameStates.h"
+#include "../../../include/Engine/Core/UserSettingsStore.h"
 
 #include <algorithm>
 #include <cmath>
@@ -55,7 +56,6 @@ namespace Engine::Core {
             shipHum = LoadMusicStream(ASSETS_DIR "sounds/ship_hum.wav");
             if (IsMusicValid(shipHum)) {
                 shipHum.looping = true;
-                SetMusicVolume(shipHum, 0.28f);
             }
         }
     }
@@ -63,9 +63,27 @@ namespace Engine::Core {
     void CharacterSetupState::Reset() {
         form = {};
         launchElapsed.reset();
+    }
+
+    void CharacterSetupState::StartAmbience(const Data::CoreData::UserSettings& settings, bool resume) {
         if (IsMusicValid(shipHum)) {
-            PlayMusicStream(shipHum);
+            SetMusicVolume(shipHum, 0.28f * settings.ambience / 100);
+            if (resume) ResumeMusicStream(shipHum);
+            else PlayMusicStream(shipHum);
         }
+    }
+
+    void CharacterSetupState::CompleteDeployment(Data::CoreData::GameContext* context) {
+        if (IsSoundValid(releaseSound) && IsSoundPlaying(releaseSound)) {
+            StopSound(releaseSound);
+        }
+        if (IsMusicValid(shipHum)) {
+            StopMusicStream(shipHum);
+        }
+        *launchElapsed = LaunchTiming::DURATION_SECONDS;
+        context->player.name = form.name;
+        context->player.bodyColor = form.bodyColor;
+        context->currentState = Data::CoreData::AppState::ACTIVE_SIMULATION;
     }
 
     void CharacterSetupState::Update(Data::CoreData::GameContext* context) {
@@ -80,18 +98,10 @@ namespace Engine::Core {
             const float previousElapsed = *launchElapsed;
             *launchElapsed = std::min(previousElapsed + GetFrameTime(), LaunchTiming::DURATION_SECONDS);
             if (*launchElapsed == LaunchTiming::DURATION_SECONDS || SkipLaunchRequested()) {
-                if (IsSoundValid(releaseSound) && IsSoundPlaying(releaseSound)) {
-                    StopSound(releaseSound);
-                }
-                if (IsMusicValid(shipHum)) {
-                    StopMusicStream(shipHum);
-                }
-                *launchElapsed = LaunchTiming::DURATION_SECONDS;
-                context->player.name = form.name;
-                context->player.bodyColor = form.bodyColor;
-                context->currentState = AppState::ACTIVE_SIMULATION;
+                CompleteDeployment(context);
             } else if (previousElapsed < LaunchTiming::RELEASE_SECONDS &&
                        *launchElapsed >= LaunchTiming::RELEASE_SECONDS && IsSoundValid(releaseSound)) {
+                SetSoundVolume(releaseSound, context->settings.effects / 100.0f);
                 PlaySound(releaseSound);
             }
             return;
@@ -106,16 +116,24 @@ namespace Engine::Core {
                 break;
             case Action::DEPLOY:
                 launchElapsed = 0;
+                if (context->settings.skipLaunch) CompleteDeployment(context);
+                break;
+            case Action::SETTINGS:
+                if (IsMusicValid(shipHum)) {
+                    PauseMusicStream(shipHum);
+                }
+                context->currentState = AppState::SETTINGS;
                 break;
             case Action::NONE:
                 break;
         }
     }
 
-    void CharacterSetupState::Draw(Data::CoreData::GameContext*) {
+    void CharacterSetupState::Draw(Data::CoreData::GameContext* context) {
         namespace Renderer = Interface::UI::CharacterSetupRenderer;
         if (launchElapsed) {
-            Renderer::DrawLaunch(form, *launchElapsed / LaunchTiming::DURATION_SECONDS);
+            Renderer::DrawLaunch(form, *launchElapsed / LaunchTiming::DURATION_SECONDS,
+                                 context->settings.shake * 0.5f);
         } else {
             Renderer::Draw(form);
         }
@@ -128,6 +146,30 @@ namespace Engine::Core {
         if (IsSoundValid(releaseSound)) {
             UnloadSound(releaseSound);
         }
+    }
+
+    void SettingsState::OpenFrom(Data::CoreData::AppState previousState) {
+        returnState = previousState;
+        menu = {};
+    }
+
+    void SettingsState::Update(Data::CoreData::GameContext* context) {
+        auto& settings = context->settings;
+        const bool previousFullscreen = settings.fullscreen;
+        const int previousResolution = settings.resolution;
+        if (Interface::UI::SettingsMenu::Update(menu, settings)) {
+            if (!UserSettingsStore::Save(settings)) {
+                TraceLog(LOG_WARNING, "Could not save player settings");
+            }
+            context->currentState = returnState;
+        }
+        if (settings.fullscreen != previousFullscreen || settings.resolution != previousResolution) {
+            UserSettingsStore::ApplyDisplay(settings);
+        }
+    }
+
+    void SettingsState::Draw(Data::CoreData::GameContext* context) {
+        Interface::UI::SettingsMenu::Draw(menu, context->settings);
     }
 
     // Active simulation state
@@ -183,11 +225,11 @@ namespace Engine::Core {
                 menu.wiring.isSelected;
             if (building && building->type == Data::WorldData::BuildingType::BURNER_FURNACE) {
                 Interface::World::MapRenderer::DrawBurnerTooltip(
-                    context->worldMap, *building, context->player, cursor, isBuildMode);
+                    context->worldMap, *building, context->player, cursor, isBuildMode, context->settings);
             } else if (building && building->type == Data::WorldData::BuildingType::COAL_GENERATOR) {
                 Interface::World::MapRenderer::DrawGeneratorTooltip(
                     context->worldMap, *building, cursor,
-                    Systems::InteractionSystem::CanReachByHand(context->player, tile), isBuildMode);
+                    Systems::InteractionSystem::CanReachByHand(context->player, tile), isBuildMode, context->settings);
             } else {
                 Interface::World::MapRenderer::DrawStorageTooltip(
                     Systems::StorageSystem::GetSummary(context->worldMap, tile), cursor);

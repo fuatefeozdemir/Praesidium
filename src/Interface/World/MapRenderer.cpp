@@ -1,4 +1,5 @@
 #include "../../../include/Interface/World/MapRenderer.h"
+#include "../../../include/Engine/Core/UserSettingsStore.h"
 
 #include <algorithm>
 
@@ -350,8 +351,11 @@ namespace Interface::World::MapRenderer {
     }
 
     void DrawBurnerTooltip(const Data::WorldData::Map& map, const Data::WorldData::Building& furnace,
-                           const Data::EntityData::Player& player, Vector2 cursor, bool isBuildMode) {
+                           const Data::EntityData::Player& player, Vector2 cursor, bool isBuildMode,
+                           const Data::CoreData::UserSettings& settings) {
         using Data::WorldData::ItemType;
+        using Data::CoreData::Control;
+        using Engine::Core::UserSettingsStore::KeyLabel;
         const auto& inventory = map.inventories[furnace.inventoryIndex];
         const auto& burner = GetBuildingDefinition(furnace.type)->burner;
         const auto& production = map.productions[furnace.productionIndex];
@@ -383,7 +387,9 @@ namespace Interface::World::MapRenderer {
         drawRow("Komur", TextFormat("%d/%d", inventory.fuelCount, burner.fuelCapacity.amount), burner.fuelCapacity.type, 66);
         drawRow("Demir kulcesi", TextFormat("%d", ingots), ItemType::IRON_INGOT, 84);
 
-        const char* controls = "E: Yukle   F: Kulceyi al";
+        const char* controls = TextFormat("%s: Yukle   %s: Kulceyi al",
+            KeyLabel(settings.Key(Control::LOAD_INPUTS)).c_str(),
+            KeyLabel(settings.Key(Control::TAKE_OUTPUT)).c_str());
         if (isBuildMode) {
             controls = "Insaat modunu kapat";
         } else if (!Systems::InteractionSystem::CanReachByHand(player, furnace.position)) {
@@ -393,7 +399,8 @@ namespace Interface::World::MapRenderer {
     }
 
     void DrawGeneratorTooltip(const Data::WorldData::Map& map, const Data::WorldData::Building& generator,
-                              Vector2 cursor, bool canReach, bool isBuildMode) {
+                              Vector2 cursor, bool canReach, bool isBuildMode,
+                              const Data::CoreData::UserSettings& settings) {
         constexpr int width = 252;
         constexpr int height = 72;
         constexpr int fontSize = 14;
@@ -403,7 +410,8 @@ namespace Interface::World::MapRenderer {
         DrawRectangle(x, y, width, height, Color{34, 27, 23, 245});
         DrawText("Komur Jeneratoru", x + 10, y + 9, fontSize, RAYWHITE);
         DrawText(TextFormat("Komur: %d/%d", coal, fuel.amount), x + 10, y + 28, fontSize, RAYWHITE);
-        const char* controls = "E: Komur yukle";
+        const auto key = Engine::Core::UserSettingsStore::KeyLabel(settings.Key(Data::CoreData::Control::LOAD_INPUTS));
+        const char* controls = TextFormat("%s: Komur yukle", key.c_str());
         if (isBuildMode) {
             controls = "Insaat modunu kapat";
         } else if (!canReach) {

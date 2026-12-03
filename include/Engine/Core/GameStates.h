@@ -4,6 +4,7 @@
 
 #include "../../Data/CoreData/GameContext.h"
 #include "../../Interface/UI/CharacterSetupRenderer.h"
+#include "../../Interface/UI/SettingsMenu.h"
 #include "raylib.h"
 
 namespace Engine::Core {
@@ -28,15 +29,28 @@ namespace Engine::Core {
     public:
         void Initialize();
         void Reset();
+        void StartAmbience(const Data::CoreData::UserSettings& settings, bool resume);
         void Update(Data::CoreData::GameContext* context) override;
         void Draw(Data::CoreData::GameContext* context) override;
         void Close();
 
     private:
+        void CompleteDeployment(Data::CoreData::GameContext* context);
         Interface::UI::CharacterSetupRenderer::Form form;
         std::optional<float> launchElapsed;
         Sound releaseSound{};
         Music shipHum{};
+    };
+
+    class SettingsState : public IGameState {
+    public:
+        void OpenFrom(Data::CoreData::AppState previousState);
+        void Update(Data::CoreData::GameContext* context) override;
+        void Draw(Data::CoreData::GameContext* context) override;
+
+    private:
+        Data::CoreData::AppState returnState = Data::CoreData::AppState::MAIN_MENU;
+        Interface::UI::SettingsMenu::State menu;
     };
 
     // Active simulation state

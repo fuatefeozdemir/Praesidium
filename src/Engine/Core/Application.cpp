@@ -2,6 +2,7 @@
 
 #include "../../../include/Engine/Core/GameStates.h"
 #include "../../../include/Engine/Core/Window.h"
+#include "../../../include/Engine/Core/UserSettingsStore.h"
 
 #include "../../../include/Interface/UI/MainMenuRenderer.h"
 #include "../../../include/Interface/UI/CharacterSetupRenderer.h"
@@ -135,17 +136,22 @@ namespace Engine::Core::Application {
 
         using Data::CoreData::AppState;
         namespace SetupRenderer = Interface::UI::CharacterSetupRenderer;
+        namespace SettingsMenu = Interface::UI::SettingsMenu;
 
         Window::Initialize();
         InitAudioDevice();
         Interface::UI::MainMenuRenderer::Initialize();
         SetupRenderer::Initialize();
+        SettingsMenu::Initialize();
 
         auto* gameContext = new Data::CoreData::GameContext();
+        gameContext->settings = UserSettingsStore::Load();
+        UserSettingsStore::ApplyDisplay(gameContext->settings);
 
         MainMenuState mainMenu;
         CharacterSetupState characterSetup;
         characterSetup.Initialize();
+        SettingsState settings;
         ActiveSimulationState activeSimulation;
         PausedState pausedSimulation;
 
@@ -158,6 +164,10 @@ namespace Engine::Core::Application {
 
             if (IsKeyPressed(KEY_F11)) {
                 ToggleFullscreen();
+                gameContext->settings.fullscreen = IsWindowFullscreen();
+                if (!UserSettingsStore::Save(gameContext->settings)) {
+                    TraceLog(LOG_WARNING, "Could not save display settings");
+                }
             }
 
             const auto frameState = gameContext->currentState;
@@ -169,6 +179,10 @@ namespace Engine::Core::Application {
 
                 case AppState::CHARACTER_SETUP:
                     activeState = &characterSetup;
+                    break;
+
+                case AppState::SETTINGS:
+                    activeState = &settings;
                     break;
 
                 case Data::CoreData::AppState::ACTIVE_SIMULATION:
@@ -196,9 +210,13 @@ namespace Engine::Core::Application {
 
             if (frameState != AppState::CHARACTER_SETUP &&
                 gameContext->currentState == AppState::CHARACTER_SETUP) {
-                characterSetup.Reset();
+                const bool returning = frameState == AppState::SETTINGS;
+                if (!returning) characterSetup.Reset();
+                characterSetup.StartAmbience(gameContext->settings, returning);
                 // Discard text typed while activating the main menu.
                 while (GetCharPressed() != 0) {}
+            } else if (frameState != AppState::SETTINGS && gameContext->currentState == AppState::SETTINGS) {
+                settings.OpenFrom(frameState);
             } else if (frameState == AppState::CHARACTER_SETUP &&
                        gameContext->currentState == AppState::ACTIVE_SIMULATION) {
                 StartNewGame(*gameContext);
@@ -209,11 +227,15 @@ namespace Engine::Core::Application {
             EndDrawing();
         }
 
+        if (gameContext->currentState == AppState::SETTINGS && !UserSettingsStore::Save(gameContext->settings)) {
+            TraceLog(LOG_WARNING, "Could not save player settings");
+        }
         characterSetup.Close();
         if (IsAudioDeviceReady()) {
             CloseAudioDevice();
         }
         SetupRenderer::Close();
+        SettingsMenu::Close();
         Interface::UI::MainMenuRenderer::Close();
 
         delete gameContext;

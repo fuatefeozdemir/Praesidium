@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AppState.h"
+#include "UserSettings.h"
 #include "../EntityData/PlayerData.h"
 #include "../WorldData/MapData.h"
 #include "../UIData/BuildingMenuData.h"
@@ -13,6 +14,7 @@ namespace Data::CoreData {
 
         // ----- Game State -----
         AppState currentState = AppState::MAIN_MENU;
+        UserSettings settings;
 
         // ----- Simulation -----
         Data::EntityData::Player player;

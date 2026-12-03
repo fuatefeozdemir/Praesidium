@@ -42,6 +42,8 @@ namespace Systems::PlayerSystem {
     void Update(Data::CoreData::GameContext* context) {
 
         // Shortcuts
+        using Data::CoreData::Control;
+        const auto& settings = context->settings;
         auto& player = context->player;
         auto& map = context->worldMap;
         auto* uiState = &context->buildingMenu;
@@ -59,22 +61,22 @@ namespace Systems::PlayerSystem {
         const int moveStep = player.speed / TICKS_PER_SECOND;
 
         // Movement
-        if (IsKeyDown(KEY_W)) {
+        if (IsKeyDown(settings.Key(Control::MOVE_UP))) {
             player.position.y -= moveStep;
             isMoving = true;
         }
 
-        if (IsKeyDown(KEY_S)) {
+        if (IsKeyDown(settings.Key(Control::MOVE_DOWN))) {
             player.position.y += moveStep;
             isMoving = true;
         }
 
-        if (IsKeyDown(KEY_A)) {
+        if (IsKeyDown(settings.Key(Control::MOVE_LEFT))) {
             player.position.x -= moveStep;
             isMoving = true;
         }
 
-        if (IsKeyDown(KEY_D)) {
+        if (IsKeyDown(settings.Key(Control::MOVE_RIGHT))) {
             player.position.x += moveStep;
             isMoving = true;
         }
@@ -204,11 +206,11 @@ namespace Systems::PlayerSystem {
 
             requestedAction.type = Data::EntityData::ActionType::DEMOLISH;
 
-        } else if (!isBuildMode && IsKeyPressed(KEY_E)) {
+        } else if (!isBuildMode && IsKeyPressed(settings.Key(Control::LOAD_INPUTS))) {
 
             requestedAction.type = Data::EntityData::ActionType::LOAD_BUILDING_INPUTS;
 
-        } else if (!isBuildMode && IsKeyPressed(KEY_F)) {
+        } else if (!isBuildMode && IsKeyPressed(settings.Key(Control::TAKE_OUTPUT))) {
 
             requestedAction.type = Data::EntityData::ActionType::TAKE_BURNER_OUTPUT;
         }

@@ -223,6 +223,8 @@ namespace {
             currentState = selectedButtonIndex == 0 && hasActiveGame
                 ? Data::CoreData::AppState::ACTIVE_SIMULATION
                 : Data::CoreData::AppState::CHARACTER_SETUP;
+        } else if (selectedButtonIndex == 3) {
+            currentState = Data::CoreData::AppState::SETTINGS;
         } else if (selectedButtonIndex == 5) {
             currentState = Data::CoreData::AppState::EXIT_REQUESTED;
         } else {

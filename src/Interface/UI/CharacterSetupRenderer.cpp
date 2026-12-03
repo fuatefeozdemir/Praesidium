@@ -1,10 +1,10 @@
 #include "../../../include/Interface/UI/CharacterSetupRenderer.h"
+#include "../../../include/Interface/UI/InterfaceFont.h"
 #include "../../../include/Interface/UI/LaunchBayRenderer.h"
 #include "../../../include/Interface/World/PlayerRenderer.h"
 
 #include <algorithm>
-#include <array>
-#include <numeric>
+#include <iterator>
 
 #include "raylib.h"
 
@@ -13,6 +13,8 @@ namespace {
     namespace Body = Interface::World::PlayerRenderer;
     namespace Bay = Interface::UI::LaunchBayRenderer;
     using Data::EntityData::BodyColor;
+    using Interface::UI::CharacterSetupRenderer::Focus;
+    using Interface::UI::CharacterSetupRenderer::Form;
 
     constexpr float WIDTH = 1120.0f;
     constexpr float HEIGHT = 630.0f;
@@ -30,6 +32,7 @@ namespace {
     constexpr Rectangle BACK{61, 508, 68, 48};
     constexpr Rectangle DEPLOY{164, 508, 186, 48};
     constexpr Rectangle SKIP{190, 508, 160, 48};
+    constexpr Rectangle SETTINGS{238, 121, 112, 35};
 
     struct ColorOption {
         BodyColor value;
@@ -103,9 +106,8 @@ namespace {
         DrawBezel({770, 521, 279, 39}, 14, {17, 25, 28, 255}, {42, 56, 58, 255});
         for (int i = 0; i < 8; ++i) {
             const float x = 792.0f + 19 * i;
-            DrawLineEx({x, 531}, {x + 8, 550}, 3, {51, 65, 67, 255});
+            DrawLineEx({x, 571}, {x + 8, 583}, 3, {51, 65, 67, 255});
         }
-        DrawRectangleRec({973, 539, 51, 3}, {113, 154, 138, 255});
 
         DrawBezel({CONSOLE.x + 3, CONSOLE.y + 9, CONSOLE.width, CONSOLE.height},
                   24, {9, 15, 18, 255}, BACKGROUND);
@@ -120,19 +122,27 @@ namespace {
         }
     }
 
-    void DrawActions(Vector2 mouse, bool canDeploy) {
+    bool CanDeploy(const std::string& name);
+
+    void DrawActions(Vector2 mouse, const Form& form) {
+        const bool canDeploy = CanDeploy(form.name);
         const bool hover = canDeploy && CheckCollisionPointRec(mouse, DEPLOY);
         DrawRectangleRec({DEPLOY.x, DEPLOY.y + 4, DEPLOY.width, DEPLOY.height}, {12, 20, 22, 255});
         DrawRectangleRec(DEPLOY, canDeploy ? (hover ? TEXT : ACCENT) : FIELD);
-        DrawRectangleLinesEx(DEPLOY, 1, canDeploy ? TEXT : LINE);
+        DrawRectangleLinesEx(DEPLOY, form.focus == Focus::DEPLOY ? 2.5f : 1.0f,
+                             form.focus == Focus::DEPLOY ? WHITE : LINE);
         const float labelWidth = MeasureTextEx(boldFont, "İnişi başlat", 18, 0).x;
         Label("İnişi başlat", {DEPLOY.x + (DEPLOY.width - labelWidth) * 0.5f, DEPLOY.y + 13}, 18,
               canDeploy ? BACKGROUND : MUTED, boldFont);
-        Label("Geri", {BACK.x, BACK.y + 13}, 18,
+        if (form.focus == Focus::BACK) DrawRectangleLinesEx(BACK, 2, ACCENT);
+        Label("Geri", {BACK.x + 8, BACK.y + 13}, 18,
               CheckCollisionPointRec(mouse, BACK) ? ACCENT : MUTED, boldFont);
+        Box(SETTINGS, CheckCollisionPointRec(mouse, SETTINGS) ? FIELD : BACKGROUND,
+            form.focus == Focus::SETTINGS ? ACCENT : LINE);
+        Label("Ayarlar", {SETTINGS.x + 23, SETTINGS.y + 8}, 16, TEXT, boldFont);
     }
 
-    void DrawBay(Camera2D layout, BodyColor color, float progress) {
+    void DrawBay(Camera2D layout, const Form& form, float progress, float shakeStrength) {
         const auto& window = PREVIEW;
         const float right = window.x + window.width;
         const float floor = window.y + window.height;
@@ -147,7 +157,7 @@ namespace {
         BeginScissorMode(static_cast<int>(topLeft.x), static_cast<int>(topLeft.y),
                          static_cast<int>(PREVIEW.width * layout.zoom),
                          static_cast<int>(PREVIEW.height * layout.zoom));
-        Bay::DrawExterior(PREVIEW, progress);
+        Bay::DrawExterior(PREVIEW, progress, shakeStrength);
         EndScissorMode();
 
         DrawTriangle({window.x, window.y}, {window.x, window.y + chamfer}, {window.x + chamfer, window.y}, seal);
@@ -171,7 +181,12 @@ namespace {
         DrawLineEx({window.x + 80, window.y + 3}, {right - 80, window.y + 3},
                    2, Fade(ACCENT, 0.31f));
         DrawLineEx({window.x + 70, floor + 15}, {right - 70, floor + 15}, 2, {69, 85, 84, 255});
-        Bay::DrawLauncher(PREVIEW, color, progress);
+        Bay::DrawLauncher(PREVIEW, form.bodyColor, progress, shakeStrength);
+        if (CanDeploy(form.name)) {
+            const float width = MeasureTextEx(boldFont, form.name.c_str(), 18, 0).x;
+            Label(form.name.c_str(), {807, 530}, 18 * std::min(1.0f, 215 / width), TEXT, boldFont);
+        }
+        DrawCircleV({791, 540}, 3.5f, CanDeploy(form.name) ? Color{140, 190, 157, 255} : ACCENT);
     }
 
     bool CanDeploy(const std::string& name) {
@@ -203,16 +218,8 @@ namespace {
 namespace Interface::UI::CharacterSetupRenderer {
 
     void Initialize() {
-        constexpr int asciiCount = 127 - 32;
-        std::array<int, asciiCount + (383 - 160)> codepoints{};
-        std::iota(codepoints.begin(), codepoints.begin() + asciiCount, 32);
-        std::iota(codepoints.begin() + asciiCount, codepoints.end(), 160);
-        font = LoadFontEx(ASSETS_DIR "fonts/DroidSans.ttf", 48, codepoints.data(),
-                          static_cast<int>(codepoints.size()));
-        boldFont = LoadFontEx(ASSETS_DIR "fonts/DroidSans-Bold.ttf", 56, codepoints.data(),
-                             static_cast<int>(codepoints.size()));
-        SetTextureFilter(font.texture, TEXTURE_FILTER_BILINEAR);
-        SetTextureFilter(boldFont.texture, TEXTURE_FILTER_BILINEAR);
+        font = LoadInterfaceFont(ASSETS_DIR "fonts/DroidSans.ttf", 48);
+        boldFont = LoadInterfaceFont(ASSETS_DIR "fonts/DroidSans-Bold.ttf", 56);
         Bay::Initialize();
     }
 
@@ -231,20 +238,48 @@ namespace Interface::UI::CharacterSetupRenderer {
             return Action::BACK;
         }
 
+        if (IsKeyPressed(KEY_TAB)) {
+            const bool reverse = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
+            constexpr int count = static_cast<int>(Focus::COUNT);
+            form.focus = static_cast<Focus>((static_cast<int>(form.focus) + count + (reverse ? -1 : 1)) % count);
+        }
+        const bool enter = IsKeyPressed(KEY_ENTER);
+        const bool activate = enter || IsKeyPressed(KEY_SPACE);
+        if (clickedOn(SETTINGS) || (form.focus == Focus::SETTINGS && activate)) {
+            form.focus = Focus::SETTINGS;
+            return Action::SETTINGS;
+        }
+        if (form.focus == Focus::BACK && activate) return Action::BACK;
+
         if (clicked) {
-            form.editingName = clickedOn(NAME_FIELD);
+            if (clickedOn(NAME_FIELD)) form.focus = Focus::NAME;
+            if (clickedOn(DEPLOY)) form.focus = Focus::DEPLOY;
             for (const auto& option : PALETTE) {
                 if (clickedOn(option.hitbox)) {
                     form.bodyColor = option.value;
+                    form.focus = Focus::PALETTE;
                 }
             }
         }
 
-        if (form.editingName) {
+        if (form.focus == Focus::NAME) {
             EditName(form.name);
         }
+        if (form.focus == Focus::PALETTE) {
+            int step = 0;
+            if (IsKeyPressed(KEY_LEFT)) step = -1;
+            if (IsKeyPressed(KEY_RIGHT)) step = 1;
+            if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_DOWN)) step = 4;
+            if (step != 0) {
+                const auto* selected = std::find_if(std::begin(PALETTE), std::end(PALETTE),
+                    [&](const ColorOption& option) { return option.value == form.bodyColor; });
+                const auto count = std::ssize(PALETTE);
+                form.bodyColor = PALETTE[(selected - std::begin(PALETTE) + count + step) % count].value;
+            }
+        }
 
-        if (CanDeploy(form.name) && (clickedOn(DEPLOY) || IsKeyPressed(KEY_ENTER))) {
+        if (CanDeploy(form.name) && (clickedOn(DEPLOY) || (form.focus == Focus::DEPLOY && activate) ||
+                                     (form.focus == Focus::NAME && enter))) {
             form.name.erase(form.name.find_last_not_of(' ') + 1);
             form.name.erase(0, form.name.find_first_not_of(' '));
             return Action::DEPLOY;
@@ -268,11 +303,11 @@ namespace Interface::UI::CharacterSetupRenderer {
         ClearBackground(BACKGROUND);
         BeginMode2D(layout);
         DrawCabin();
-        DrawBay(layout, form.bodyColor, 0);
-        Label("İniş hazırlığı", {61, 140}, 38, TEXT, boldFont);
+        DrawBay(layout, form, 0, 0);
+        Label("İniş hazırlığı", {61, 159}, 38, TEXT, boldFont);
 
         Label("Karakter adı", {61, 223}, 16, TEXT, boldFont);
-        Box(NAME_FIELD, FIELD, form.editingName ? ACCENT : LINE);
+        Box(NAME_FIELD, FIELD, form.focus == Focus::NAME ? ACCENT : LINE);
         constexpr float nameX = NAME_FIELD.x + 13;
         float caretX = nameX;
         if (form.name.empty()) {
@@ -283,8 +318,11 @@ namespace Interface::UI::CharacterSetupRenderer {
             Label(form.name.c_str(), {nameX, NAME_FIELD.y + (NAME_FIELD.height - size) / 2}, size, TEXT, font);
             caretX += MeasureTextEx(font, form.name.c_str(), size, 0).x + 2;
         }
-        if (form.editingName && static_cast<int>(GetTime() * 2) % 2 == 0) {
+        if (form.focus == Focus::NAME && static_cast<int>(GetTime() * 2) % 2 == 0) {
             DrawRectangleRec({caretX, NAME_FIELD.y + 12, 1, 20}, ACCENT);
+        }
+        if (!CanDeploy(form.name)) {
+            Label("İniş için bir ad gir.", {61, 302}, 15, MUTED, font);
         }
 
         Label("Gövde rengi", {61, 330}, 16, TEXT, boldFont);
@@ -295,6 +333,9 @@ namespace Interface::UI::CharacterSetupRenderer {
                                  option.hitbox.y + option.hitbox.height / 2};
             if (selected || hovered) {
                 DrawCircleV(center, 21, selected ? ACCENT : LINE);
+                if (selected && form.focus == Focus::PALETTE) {
+                    DrawRing(center, 21, 23, 0, 360, 32, TEXT);
+                }
                 DrawCircleV(center, 19, BACKGROUND);
             }
             DrawCircleV(center, 16, Body::GetBodyColor(option.value));
@@ -303,17 +344,17 @@ namespace Interface::UI::CharacterSetupRenderer {
             }
         }
 
-        DrawActions(mouse, CanDeploy(form.name));
+        DrawActions(mouse, form);
         EndMode2D();
     }
 
-    void DrawLaunch(const Form& form, float progress) {
+    void DrawLaunch(const Form& form, float progress, float shakeStrength) {
         const Camera2D layout = GetLayout();
         const Vector2 mouse = GetScreenToWorld2D(GetMousePosition(), layout);
         ClearBackground(BACKGROUND);
         BeginMode2D(layout);
         DrawCabin();
-        DrawBay(layout, form.bodyColor, progress);
+        DrawBay(layout, form, progress, shakeStrength);
         const char* status = progress < 0.23f ? "Yuva açılıyor" : "Kapsül yolda";
         Label(status, {61, 207}, 38, TEXT, boldFont);
         DrawRectangleRec({61, 282, 289, 3}, LINE);
