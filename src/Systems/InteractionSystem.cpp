@@ -9,7 +9,7 @@
 
 namespace {
 
-    constexpr int MINE_RANGE = 2;
+    constexpr int HAND_RANGE = 2;
     constexpr int BUILD_RANGE = 3;
 
     bool IsWithinInteractionRange(
@@ -24,6 +24,48 @@ namespace {
     using namespace Data::EntityData;
     using namespace Data::WorldData;
     using Data::CoreData::Vector2Int;
+
+    auto FindPlayerItem(Player& player, ItemType type) {
+        return std::ranges::find(player.inventory, type, &InventorySlot::type);
+    }
+
+    bool HasFreeInventorySlot(const Player& player) {
+        return player.maxSlots > 0 && player.inventory.size() < static_cast<std::size_t>(player.maxSlots);
+    }
+
+    void LoadBurnerInput(Player& player, ItemAmount capacity, int& stored) {
+        const auto slot = FindPlayerItem(player, capacity.type);
+        if (slot == player.inventory.end() || stored >= capacity.amount) {
+            return;
+        }
+
+        const int transferred = std::min(slot->amount, capacity.amount - stored);
+        stored += transferred;
+        slot->amount -= transferred;
+        if (slot->amount == 0) {
+            player.inventory.erase(slot);
+        }
+    }
+
+    void TakeBurnerOutput(Player& player, InventoryComponent& inventory) {
+        for (int i = 1; i < static_cast<int>(ItemType::MAX_ITEM_COUNT); ++i) {
+            auto& count = inventory.outputItems[i];
+            if (count <= 0) {
+                continue;
+            }
+
+            const auto type = static_cast<ItemType>(i);
+            const auto slot = FindPlayerItem(player, type);
+            if (slot != player.inventory.end()) {
+                slot->amount += count;
+            } else if (HasFreeInventorySlot(player)) {
+                player.inventory.push_back({.type = type, .amount = count});
+            } else {
+                continue;
+            }
+            count = 0;
+        }
+    }
 
     Direction GetDirectionBetween(Vector2Int from, Vector2Int to) {
         if (from.x != to.x) {
@@ -108,6 +150,21 @@ namespace {
 } // namespace
 
 namespace Systems::InteractionSystem {
+
+    const Building* FindBurnerFurnace(const Map& map, Vector2Int position) {
+        const auto* tile = MapSystem::GetTile(map, position);
+        if (!tile || tile->buildingId == BuildingSystem::INVALID_BUILDING_ID) {
+            return nullptr;
+        }
+
+        const auto* building = BuildingSystem::GetBuilding(map, tile->buildingId);
+        return building && building->type == BuildingType::BURNER_FURNACE ? building : nullptr;
+    }
+
+    bool CanReachBurnerFurnace(const Player& player, const Building& furnace) {
+        const auto playerTile = MapSystem::PixelToTile(player.position.x, player.position.y);
+        return IsWithinInteractionRange(playerTile, furnace.position, HAND_RANGE);
+    }
 
     ConveyorPlacementPlan PlanConveyorPlacement(const Player& player, Map& map, const PlayerAction& action) {
         ConveyorPlacementPlan plan;
@@ -196,6 +253,24 @@ namespace Systems::InteractionSystem {
             return;
         }
 
+        if (action.type == ActionType::LOAD_BURNER_FURNACE || action.type == ActionType::TAKE_BURNER_OUTPUT) {
+            const auto* furnace = FindBurnerFurnace(map, action.targetPos);
+            if (!furnace || !CanReachBurnerFurnace(player, *furnace)) {
+                return;
+            }
+
+            auto& inventory = map.inventories[furnace->inventoryIndex];
+            if (action.type == ActionType::LOAD_BURNER_FURNACE) {
+                const auto& burner = GetBuildingDefinition(furnace->type)->burner;
+                LoadBurnerInput(player, burner.inputCapacity,
+                                inventory.items[static_cast<int>(burner.inputCapacity.type)]);
+                LoadBurnerInput(player, burner.fuelCapacity, inventory.fuelCount);
+            } else {
+                TakeBurnerOutput(player, inventory);
+            }
+            return;
+        }
+
         const auto targetTile = action.targetPos;
         const auto chunkPos = Systems::MapSystem::WorldToChunk(targetTile);
 
@@ -227,18 +302,15 @@ namespace Systems::InteractionSystem {
         switch (action.type) {
 
             case Data::EntityData::ActionType::MINE_ORE: {
-                if (!IsWithinInteractionRange(playerTile, targetTile, MINE_RANGE) ||
+                if (!IsWithinInteractionRange(playerTile, targetTile, HAND_RANGE) ||
                     tile->ore == Data::WorldData::ItemType::NONE) {
                     player.actionTimer = 0;
                     return;
                 }
 
-                const auto slot = std::ranges::find_if(player.inventory, [&](const auto& entry) {
-                    return entry.type == tile->ore;
-                });
+                const auto slot = FindPlayerItem(player, tile->ore);
                 const bool needsSlot = slot == player.inventory.end();
-                if (needsSlot && (player.maxSlots <= 0 ||
-                    player.inventory.size() >= static_cast<std::size_t>(player.maxSlots))) {
+                if (needsSlot && !HasFreeInventorySlot(player)) {
                     player.actionTimer = 0;
                     return;
                 }
@@ -297,13 +369,6 @@ namespace Systems::InteractionSystem {
                 Systems::BuildingSystem::DestroyBuilding(map, tile->buildingId);
 
                 std::cout << "Building destroyed." << std::endl;
-
-                break;
-            }
-
-            case Data::EntityData::ActionType::TRANSFER_BASE: {
-
-                std::cout << "TRANSFER_BASE is not implemented yet." << std::endl;
 
                 break;
             }

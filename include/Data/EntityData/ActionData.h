@@ -13,7 +13,8 @@ namespace Data::EntityData {
         BUILD,
         PLACE_CONVEYOR_LINE,
         DEMOLISH,
-        TRANSFER_BASE
+        LOAD_BURNER_FURNACE,
+        TAKE_BURNER_OUTPUT
     };
 
     struct PlayerAction {

@@ -54,15 +54,19 @@ namespace Systems::ProductionSystem {
             }
 
             auto& inventory = map.inventories[building->inventoryIndex];
+            const int fuelPerBatch = GetBuildingDefinition(building->type)->burner.fuelPerBatch;
             if (HasPendingOutput(inventory)) {
-                TrySendOutput(map, *building, inventory, production.nextOutputPort);
+                if (fuelPerBatch == 0) {
+                    TrySendOutput(map, *building, inventory, production.nextOutputPort);
+                }
                 continue;
             }
 
             if (!production.isProducing) {
-                if (!TryConsumeInputs(inventory, *recipe)) {
+                if (inventory.fuelCount < fuelPerBatch || !TryConsumeInputs(inventory, *recipe)) {
                     continue;
                 }
+                inventory.fuelCount -= fuelPerBatch;
                 production.isProducing = true;
             }
 
@@ -75,7 +79,9 @@ namespace Systems::ProductionSystem {
             }
             production.currentTick = 0;
             production.isProducing = false;
-            TrySendOutput(map, *building, inventory, production.nextOutputPort);
+            if (fuelPerBatch == 0) {
+                TrySendOutput(map, *building, inventory, production.nextOutputPort);
+            }
         }
     }
 

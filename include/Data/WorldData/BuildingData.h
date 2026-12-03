@@ -19,7 +19,8 @@ namespace Data::WorldData {
         SPLITTER,
         COAL_GENERATOR,
         MERGER,
-        STORAGE
+        STORAGE,
+        BURNER_FURNACE
         // TODO: Expand with additional buildings.
     };
 
@@ -85,6 +86,12 @@ namespace Data::WorldData {
 
     // Static Building Definitions
 
+    struct BurnerProductionDefinition {
+        ItemAmount inputCapacity{};
+        ItemAmount fuelCapacity{};
+        int fuelPerBatch = 0;
+    };
+
     struct BuildingDefinition {
         BuildingType type;
         CoreData::Vector2Int defaultSize;
@@ -105,6 +112,7 @@ namespace Data::WorldData {
         int storageCapacity = 0;
         int powerGenerationRate = 0;
         int powerConsumptionRate = 0;
+        BurnerProductionDefinition burner{};
 
         constexpr bool HasConveyorInput() const {
             return conveyorInputCapacity.amount > 0 || storageCapacity > 0;
@@ -162,6 +170,21 @@ namespace Data::WorldData {
             .hasHealth = true,
             .hasInventory = true,
             .storageCapacity = 128
+        },
+        {
+            .type = BuildingType::BURNER_FURNACE,
+            .defaultSize = {1, 1},
+            .baseHealth = 150,
+            .maxTier = 1,
+            .hasHealth = true,
+            .hasInventory = true,
+            .hasProduction = true,
+            .defaultRecipeId = SMELT_IRON_RECIPE_ID,
+            .burner = {
+                .inputCapacity = {ItemType::IRON_ORE, 8},
+                .fuelCapacity = {ItemType::COAL, 8},
+                .fuelPerBatch = 1
+            }
         }
     };
 
@@ -209,6 +232,7 @@ namespace Data::WorldData {
         BuildingId buildingId = -1;
         int items[static_cast<int>(ItemType::MAX_ITEM_COUNT)] = {0};
         int outputItems[static_cast<int>(ItemType::MAX_ITEM_COUNT)] = {0};
+        int fuelCount = 0;
 
         int GetStoredItemCount() const {
             int count = 0;

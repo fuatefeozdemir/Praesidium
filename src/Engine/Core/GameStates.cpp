@@ -16,6 +16,7 @@
 #include "../../../include/Systems/PowerSystem.h"
 #include "../../../include/Systems/MapSystem.h"
 #include "../../../include/Systems/StorageSystem.h"
+#include "../../../include/Systems/InteractionSystem.h"
 
 #include "raylib.h"
 
@@ -90,8 +91,15 @@ namespace Engine::Core {
             const auto worldCursor = Systems::CameraSystem::GetWorldMousePosition();
             const auto tile = Systems::MapSystem::PixelToTile(
                 static_cast<int>(std::floor(worldCursor.x)), static_cast<int>(std::floor(worldCursor.y)));
-            Interface::World::MapRenderer::DrawStorageTooltip(
-                Systems::StorageSystem::GetSummary(context->worldMap, tile), cursor);
+            const auto* furnace = Systems::InteractionSystem::FindBurnerFurnace(context->worldMap, tile);
+            if (furnace) {
+                Interface::World::MapRenderer::DrawBurnerTooltip(
+                    context->worldMap, *furnace, context->player, cursor,
+                    menu.selectedBuilding != Data::WorldData::BuildingType::NONE);
+            } else {
+                Interface::World::MapRenderer::DrawStorageTooltip(
+                    Systems::StorageSystem::GetSummary(context->worldMap, tile), cursor);
+            }
         }
     }
 

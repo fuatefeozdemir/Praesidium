@@ -168,14 +168,13 @@ namespace Systems::PlayerSystem {
 
             requestedAction.type = Data::EntityData::ActionType::DEMOLISH;
 
-        } else if (IsKeyPressed(KEY_E)) {
+        } else if (!isBuildMode && IsKeyPressed(KEY_E)) {
 
-            requestedAction.type = Data::EntityData::ActionType::TRANSFER_BASE;
+            requestedAction.type = Data::EntityData::ActionType::LOAD_BURNER_FURNACE;
 
-            requestedAction.targetPos = Systems::MapSystem::PixelToTile(
-                player.position.x,
-                player.position.y
-            );
+        } else if (!isBuildMode && IsKeyPressed(KEY_F)) {
+
+            requestedAction.type = Data::EntityData::ActionType::TAKE_BURNER_OUTPUT;
         }
 
         if (requestedAction.type == Data::EntityData::ActionType::NONE) {

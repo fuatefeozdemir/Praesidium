@@ -6,6 +6,7 @@
 #include "../../../include/Engine/Config/WorldConfig.h"
 
 #include "../../../include/Systems/ChunkSystem.h"
+#include "../../../include/Systems/InteractionSystem.h"
 #include "../../../include/Systems/PowerSystem.h"
 
 namespace {
@@ -158,6 +159,9 @@ namespace {
             case Data::WorldData::BuildingType::FURNACE:
                 color = MAROON;
                 break;
+            case Data::WorldData::BuildingType::BURNER_FURNACE:
+                color = map.productions[building.productionIndex].isProducing ? ORANGE : BROWN;
+                break;
             case Data::WorldData::BuildingType::COAL_GENERATOR:
                 color = map.powerProducers[building.powerProducerIndex].isActive ? BROWN : DARKGRAY;
                 break;
@@ -250,6 +254,16 @@ namespace {
         }
     }
 
+    Data::CoreData::Vector2Int GetTooltipPosition(Vector2 cursor, int width, int height) {
+        constexpr int gap = 14;
+        const int x = static_cast<int>(cursor.x);
+        const int y = static_cast<int>(cursor.y);
+        return {
+            std::max(0, x + gap + width <= GetScreenWidth() ? x + gap : x - gap - width),
+            std::max(0, y + gap + height <= GetScreenHeight() ? y + gap : y - gap - height)
+        };
+    }
+
     void DrawDebug(const Data::WorldData::Map&) {
 
         // TODO:
@@ -270,15 +284,7 @@ namespace Interface::World::MapRenderer {
         constexpr int height = 92;
         constexpr int padding = 10;
         constexpr int fontSize = 14;
-        constexpr int gap = 14;
-        const int screenWidth = GetScreenWidth();
-        const int screenHeight = GetScreenHeight();
-        const int cursorX = static_cast<int>(cursor.x);
-        const int cursorY = static_cast<int>(cursor.y);
-        const int x = std::max(0, cursorX + gap + width <= screenWidth
-            ? cursorX + gap : cursorX - gap - width);
-        const int y = std::max(0, cursorY + gap + height <= screenHeight
-            ? cursorY + gap : cursorY - gap - height);
+        const auto [x, y] = GetTooltipPosition(cursor, width, height);
 
         DrawRectangle(x, y, width, height, Color{24, 30, 28, 245});
         const auto drawRight = [&](const char* label, int lineY, Color color) {
@@ -298,6 +304,49 @@ namespace Interface::World::MapRenderer {
         DrawText("Bakir kulcesi", x + padding, y + 69, fontSize, RAYWHITE);
         drawRight(TextFormat("%d", summary.items[static_cast<int>(Data::WorldData::ItemType::COPPER_INGOT)]),
                   y + 69, RAYWHITE);
+    }
+
+    void DrawBurnerTooltip(const Data::WorldData::Map& map, const Data::WorldData::Building& furnace,
+                           const Data::EntityData::Player& player, Vector2 cursor, bool isBuildMode) {
+        using Data::WorldData::ItemType;
+        const auto& inventory = map.inventories[furnace.inventoryIndex];
+        const auto& burner = GetBuildingDefinition(furnace.type)->burner;
+        const auto& production = map.productions[furnace.productionIndex];
+        const int ore = inventory.items[static_cast<int>(burner.inputCapacity.type)];
+        const int ingots = inventory.outputItems[static_cast<int>(ItemType::IRON_INGOT)];
+
+        constexpr int width = 272;
+        constexpr int height = 132;
+        constexpr int fontSize = 14;
+        const auto [x, y] = GetTooltipPosition(cursor, width, height);
+        DrawRectangle(x, y, width, height, Color{34, 27, 23, 245});
+        DrawText("Basit Firin", x + 10, y + 9, fontSize, RAYWHITE);
+        if (production.isProducing) {
+            DrawText("Uretiliyor", x + 172, y + 9, fontSize, GOLD);
+        } else if (ingots > 0) {
+            DrawText("Kulce hazir", x + 172, y + 9, fontSize, LIME);
+        }
+
+        const auto drawRow = [&](const char* label, const char* furnaceAmount, ItemType type, int offset) {
+            const auto slot = std::ranges::find(player.inventory, type, &Data::EntityData::InventorySlot::type);
+            const int amount = slot == player.inventory.end() ? 0 : slot->amount;
+            DrawText(label, x + 10, y + offset, fontSize, RAYWHITE);
+            DrawText(furnaceAmount, x + 150, y + offset, fontSize, RAYWHITE);
+            DrawText(TextFormat("%d", amount), x + 214, y + offset, fontSize, RAYWHITE);
+        };
+        DrawText("Firin", x + 150, y + 30, fontSize, LIGHTGRAY);
+        DrawText("Sen", x + 214, y + 30, fontSize, LIGHTGRAY);
+        drawRow("Demir cevheri", TextFormat("%d/%d", ore, burner.inputCapacity.amount), burner.inputCapacity.type, 48);
+        drawRow("Komur", TextFormat("%d/%d", inventory.fuelCount, burner.fuelCapacity.amount), burner.fuelCapacity.type, 66);
+        drawRow("Demir kulcesi", TextFormat("%d", ingots), ItemType::IRON_INGOT, 84);
+
+        const char* controls = "E: Yukle   F: Kulceyi al";
+        if (isBuildMode) {
+            controls = "Insaat modunu kapat";
+        } else if (!Systems::InteractionSystem::CanReachBurnerFurnace(player, furnace)) {
+            controls = "Firinla etkilesmek icin yaklas";
+        }
+        DrawText(controls, x + 10, y + 110, fontSize, GOLD);
     }
 
     void DrawBuildingPlacementPreview(const Data::UIData::BuildingMenuState& menu) {

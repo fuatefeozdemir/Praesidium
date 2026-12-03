@@ -50,6 +50,8 @@ namespace Systems::BuildingMenuSystem {
                          .description = "Banttan gelen kulceleri biriktirir."});
                 break;
             case BuildingCategory::PRODUCTION:
+                addItem({.type = BuildingType::BURNER_FURNACE, .name = "Basit Firin",
+                         .description = "Komurle calisir ve elle doldurulur."});
                 addItem({.type = BuildingType::FURNACE, .name = "Firin",
                          .description = "Demir cevherini kulceye donusturur."});
                 break;
