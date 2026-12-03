@@ -22,6 +22,42 @@ namespace Engine::Core::Application {
 
         constexpr double FIXED_TIME_STEP = 1.0 / 60.0;
 
+        void FillDemoOrePatch(Data::WorldData::Map& map, Data::CoreData::Vector2Int deposit,
+                              Data::WorldData::ItemType ore) {
+            for (int y = 0; y < 3; ++y) {
+                for (int x = 0; x < 3; ++x) {
+                    auto* tile = Systems::MapSystem::GetOrCreateTile(
+                        map, {deposit.x + x, deposit.y + y});
+                    if (tile) {
+                        tile->ore = ore;
+                    }
+                }
+            }
+        }
+
+        void SetUpDemoPower(Data::WorldData::Map& map, Data::CoreData::Vector2Int position) {
+            using namespace Data::WorldData;
+            namespace Buildings = Systems::BuildingSystem;
+
+            const auto generatorId = Buildings::CreateBuilding(
+                map, BuildingType::COAL_GENERATOR, position, Direction::NORTH);
+            const auto* generator = Buildings::GetBuilding(map, generatorId);
+            if (!generator) {
+                return;
+            }
+
+            // Start the coal line before its own miner can supply the generator.
+            map.inventories[generator->inventoryIndex].items[static_cast<int>(ItemType::COAL)] = 1;
+            const Data::CoreData::Vector2Int deposit{position.x - 2, position.y + 4};
+            FillDemoOrePatch(map, deposit, ItemType::COAL);
+            Buildings::CreateBuilding(map, BuildingType::MINER, deposit, Direction::NORTH);
+            Buildings::CreateBuilding(map, BuildingType::CONVEYOR_BELT,
+                                      {position.x - 1, position.y + 3}, Direction::NORTH);
+            const auto turn = Buildings::CreateBuilding(map, BuildingType::CONVEYOR_BELT,
+                                                        {position.x - 1, position.y + 2}, Direction::EAST);
+            Buildings::SetConveyorDirections(map, turn, Direction::SOUTH, Direction::EAST);
+        }
+
         void SetUpMiningDemo(Data::CoreData::GameContext& context) {
             using namespace Data::WorldData;
 
@@ -30,16 +66,8 @@ namespace Engine::Core::Application {
                 context.player.position.x, context.player.position.y);
             const Data::CoreData::Vector2Int deposit{spawn.x + 2, spawn.y};
 
-            for (int y = 0; y < 3; ++y) {
-                for (int x = 0; x < 3; ++x) {
-                    auto* tile = Systems::MapSystem::GetOrCreateTile(
-                        map, {deposit.x + x, deposit.y + y});
-                    if (tile) {
-                        tile->ore = ItemType::IRON_ORE;
-                    }
-                }
-            }
-
+            SetUpDemoPower(map, {spawn.x - 3, spawn.y - 5});
+            FillDemoOrePatch(map, deposit, ItemType::IRON_ORE);
             Systems::BuildingSystem::CreateBuilding(map, BuildingType::MINER, deposit, Direction::NORTH);
             for (int y = 1; y <= 3; ++y) {
                 Systems::BuildingSystem::CreateBuilding(

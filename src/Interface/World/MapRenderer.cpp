@@ -6,6 +6,7 @@
 #include "../../../include/Engine/Config/WorldConfig.h"
 
 #include "../../../include/Systems/ChunkSystem.h"
+#include "../../../include/Systems/PowerSystem.h"
 
 namespace {
 
@@ -157,6 +158,9 @@ namespace {
             case Data::WorldData::BuildingType::FURNACE:
                 color = MAROON;
                 break;
+            case Data::WorldData::BuildingType::COAL_GENERATOR:
+                color = map.powerProducers[building.powerProducerIndex].isActive ? BROWN : DARKGRAY;
+                break;
 
             case Data::WorldData::BuildingType::CONVEYOR_BELT:
                 color = GREEN;
@@ -184,6 +188,14 @@ namespace {
         );
         if (IsConveyorJunction(building.type)) {
             DrawJunctionPorts({posX, posY, width, height}, building.type, building.direction);
+        }
+        if (!Systems::PowerSystem::HasPower(map, building)) {
+            constexpr int fontSize = 10;
+            constexpr const char* label = "NO POWER";
+            DrawText(label,
+                     static_cast<int>(posX + (width - MeasureText(label, fontSize)) * 0.5f),
+                     static_cast<int>(posY + (height - fontSize) * 0.5f),
+                     fontSize, YELLOW);
         }
     }
 

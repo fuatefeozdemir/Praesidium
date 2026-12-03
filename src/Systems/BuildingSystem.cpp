@@ -316,15 +316,19 @@ namespace Systems::BuildingSystem {
 
         if (definition->hasPowerProducer) {
             const int componentIndex = map.powerProducerCount++;
-            map.powerProducers[componentIndex] = {};
-            map.powerProducers[componentIndex].buildingId = newId;
+            map.powerProducers[componentIndex] = {
+                .buildingId = newId,
+                .generationRate = definition->powerGenerationRate
+            };
             newBuilding.powerProducerIndex = componentIndex;
         }
 
         if (definition->hasPowerConsumer) {
             const int componentIndex = map.powerConsumerCount++;
-            map.powerConsumers[componentIndex] = {};
-            map.powerConsumers[componentIndex].buildingId = newId;
+            map.powerConsumers[componentIndex] = {
+                .buildingId = newId,
+                .consumptionRate = definition->powerConsumptionRate
+            };
             newBuilding.powerConsumerIndex = componentIndex;
         }
 

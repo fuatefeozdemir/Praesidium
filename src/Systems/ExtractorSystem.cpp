@@ -2,6 +2,7 @@
 
 #include "../../include/Systems/BuildingSystem.h"
 #include "../../include/Systems/ConveyorSystem.h"
+#include "../../include/Systems/PowerSystem.h"
 
 namespace Systems::ExtractorSystem {
 
@@ -15,7 +16,7 @@ namespace Systems::ExtractorSystem {
             }
 
             const auto* miner = BuildingSystem::GetBuilding(map, extractor.buildingId);
-            if (!miner || miner->state != BuildingState::ACTIVE) {
+            if (!miner || miner->state != BuildingState::ACTIVE || !PowerSystem::HasPower(map, *miner)) {
                 continue;
             }
 

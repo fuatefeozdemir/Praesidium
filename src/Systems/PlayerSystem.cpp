@@ -155,14 +155,14 @@ namespace Systems::PlayerSystem {
             return;
         }
 
-        if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+        if (isBuildMode && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
 
-            if (isBuildMode) {
-                requestedAction.type = Data::EntityData::ActionType::BUILD;
-                requestedAction.buildType = uiState->selectedBuilding;
-            } else {
-                requestedAction.type = Data::EntityData::ActionType::MINE_ORE;
-            }
+            requestedAction.type = Data::EntityData::ActionType::BUILD;
+            requestedAction.buildType = uiState->selectedBuilding;
+
+        } else if (!isBuildMode && IsMouseButtonDown(MOUSE_LEFT_BUTTON)) {
+
+            requestedAction.type = Data::EntityData::ActionType::MINE_ORE;
 
         } else if (IsMouseButtonDown(MOUSE_RIGHT_BUTTON) && !isBuildMode) {
 

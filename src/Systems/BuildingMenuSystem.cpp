@@ -53,6 +53,10 @@ namespace Systems::BuildingMenuSystem {
                 addItem({.type = BuildingType::FURNACE, .name = "Firin",
                          .description = "Demir cevherini kulceye donusturur."});
                 break;
+            case BuildingCategory::POWER:
+                addItem({.type = BuildingType::COAL_GENERATOR, .name = "Komur Jeneratoru",
+                         .description = "Komur yakarak yakindaki makinelere enerji verir."});
+                break;
             default:
                 break;
         }

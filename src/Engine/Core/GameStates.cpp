@@ -13,6 +13,7 @@
 #include "../../../include/Systems/ConveyorSystem.h"
 #include "../../../include/Systems/ExtractorSystem.h"
 #include "../../../include/Systems/ProductionSystem.h"
+#include "../../../include/Systems/PowerSystem.h"
 #include "../../../include/Systems/MapSystem.h"
 #include "../../../include/Systems/StorageSystem.h"
 
@@ -56,6 +57,7 @@ namespace Engine::Core {
 
         Systems::ChunkSystem::Update(context);
         Systems::ConveyorSystem::Update(context->worldMap);
+        Systems::PowerSystem::Update(context->worldMap);
         Systems::ExtractorSystem::Update(context->worldMap);
         Systems::ProductionSystem::Update(context->worldMap);
 

@@ -1,5 +1,6 @@
 #include "../../include/Systems/InteractionSystem.h"
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 
@@ -10,7 +11,6 @@ namespace {
 
     constexpr int MINE_RANGE = 2;
     constexpr int BUILD_RANGE = 3;
-    constexpr int MINE_DURATION = 60;
 
     bool IsWithinInteractionRange(
         Data::CoreData::Vector2Int playerTile,
@@ -186,6 +186,11 @@ namespace Systems::InteractionSystem {
         Data::WorldData::Map& map,
         const Data::EntityData::PlayerAction& action) {
 
+        const bool isMining = action.type == Data::EntityData::ActionType::MINE_ORE;
+        if (!isMining) {
+            player.actionTimer = 0;
+        }
+
         if (action.type == Data::EntityData::ActionType::PLACE_CONVEYOR_LINE) {
             PlaceConveyorLine(player, map, action);
             return;
@@ -195,6 +200,7 @@ namespace Systems::InteractionSystem {
         const auto chunkPos = Systems::MapSystem::WorldToChunk(targetTile);
 
         if (!Systems::MapSystem::IsInsideWorld(map, chunkPos)) {
+            player.actionTimer = 0;
             return;
         }
 
@@ -209,55 +215,50 @@ namespace Systems::InteractionSystem {
             player.lastTargetY = targetTile.y;
         }
 
-        auto* tile = Systems::MapSystem::GetOrCreateTile(map, targetTile);
+        const auto* tile = isMining
+            ? MapSystem::GetTile(map, targetTile)
+            : MapSystem::GetOrCreateTile(map, targetTile);
 
         if (!tile) {
+            player.actionTimer = 0;
             return;
         }
 
         switch (action.type) {
 
             case Data::EntityData::ActionType::MINE_ORE: {
-
-                if (!IsWithinInteractionRange(playerTile, targetTile, MINE_RANGE)) {
+                if (!IsWithinInteractionRange(playerTile, targetTile, MINE_RANGE) ||
+                    tile->ore == Data::WorldData::ItemType::NONE) {
+                    player.actionTimer = 0;
                     return;
                 }
 
-                if (tile->ore == Data::WorldData::ItemType::NONE) {
+                const auto slot = std::ranges::find_if(player.inventory, [&](const auto& entry) {
+                    return entry.type == tile->ore;
+                });
+                const bool needsSlot = slot == player.inventory.end();
+                if (needsSlot && (player.maxSlots <= 0 ||
+                    player.inventory.size() >= static_cast<std::size_t>(player.maxSlots))) {
+                    player.actionTimer = 0;
                     return;
                 }
 
-                player.actionTimer++;
-
-                if (player.actionTimer < MINE_DURATION) {
+                if (++player.actionTimer < Data::EntityData::MANUAL_MINING_TICKS) {
                     return;
                 }
 
                 player.actionTimer = 0;
-
-                bool found = false;
-
-                for (auto& slot : player.inventory) {
-                    if (slot.type == tile->ore) {
-                        slot.amount++;
-                        found = true;
-                        break;
-                    }
-                }
-
-                if (!found &&
-                    player.inventory.size() < static_cast<size_t>(player.maxSlots)) {
-
+                if (needsSlot) {
                     player.inventory.push_back({
                         .type = tile->ore,
                         .amount = 1
                     });
+                } else {
+                    ++slot->amount;
                 }
 
                 // TODO: Remove ore from the world once resource depletion is implemented.
-
                 std::cout << "Ore mined." << std::endl;
-
                 break;
             }
 

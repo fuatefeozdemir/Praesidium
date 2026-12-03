@@ -5,6 +5,7 @@
 #include "../../include/Data/WorldData/RecipeData.h"
 #include "../../include/Systems/BuildingSystem.h"
 #include "../../include/Systems/ConveyorSystem.h"
+#include "../../include/Systems/PowerSystem.h"
 
 namespace {
 
@@ -47,7 +48,8 @@ namespace Systems::ProductionSystem {
             auto& production = map.productions[i];
             const auto* recipe = GetRecipe(production.currentRecipeId);
             const auto* building = BuildingSystem::GetBuilding(map, production.buildingId);
-            if (!recipe || !building || building->state != BuildingState::ACTIVE || building->inventoryIndex < 0) {
+            if (!recipe || !building || building->state != BuildingState::ACTIVE ||
+                building->inventoryIndex < 0 || !PowerSystem::HasPower(map, *building)) {
                 continue;
             }
 

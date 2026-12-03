@@ -8,6 +8,8 @@
 
 namespace Data::EntityData {
 
+    inline constexpr int MANUAL_MINING_TICKS = 60;
+
     // TODO: Move InventorySlot to a shared InventoryData module.
     // This structure will also be used by buildings, storage containers, and vehicles.
     struct InventorySlot {

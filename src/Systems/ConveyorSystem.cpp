@@ -104,7 +104,7 @@ namespace {
         }
     }
 
-    bool TryInsertFurnaceInput(Map& map, const Building& target, ItemType type) {
+    bool TryInsertMachineInput(Map& map, const Building& target, ItemType type) {
         if (target.inventoryIndex < 0 || type == ItemType::NONE) {
             return false;
         }
@@ -150,16 +150,13 @@ namespace {
                     }
                     break;
                 }
-                case BuildingType::FURNACE: {
-                    transferSuccessful = TryInsertFurnaceInput(map, *nextBuilding, frontItem.item.type);
+                case BuildingType::FURNACE:
+                case BuildingType::COAL_GENERATOR: {
+                    transferSuccessful = TryInsertMachineInput(map, *nextBuilding, frontItem.item.type);
                     break;
                 }
                 case BuildingType::STORAGE: {
                     transferSuccessful = Systems::StorageSystem::TryStore(map, *nextBuilding, frontItem.item.type);
-                    break;
-                }
-                case BuildingType::COAL_GENERATOR: {
-                    // TODO: Implement Machine/Inventory insertion logic
                     break;
                 }
                 default:

@@ -103,6 +103,8 @@ namespace Data::WorldData {
         ItemAmount conveyorInputCapacity{};
         int defaultRecipeId = -1;
         int storageCapacity = 0;
+        int powerGenerationRate = 0;
+        int powerConsumptionRate = 0;
 
         constexpr bool HasConveyorInput() const {
             return conveyorInputCapacity.amount > 0 || storageCapacity > 0;
@@ -114,12 +116,44 @@ namespace Data::WorldData {
     inline constexpr BuildingDefinition BuildingRegistry[] = {
         // Type,                       Size,   HP,   Tier, Health, Inv,   Prod,  Ext,   PwrProd, PwrCons, Conv,  Junction, Input capacity, Recipe
         { BuildingType::WALL,          {1, 1}, 500,  1,    true,   false, false, false, false,   false,   false, false },
-        { BuildingType::MINER,         {2, 2}, 200,  1,    true,   true,  false, true,  false,   true,    false, false },
-        { BuildingType::FURNACE,       {2, 2}, 300,  1,    true,   true,  true,  false, false,   true,    false, false, {ItemType::IRON_ORE, 8}, SMELT_IRON_RECIPE_ID },
+        {
+            .type = BuildingType::MINER,
+            .defaultSize = {2, 2},
+            .baseHealth = 200,
+            .maxTier = 1,
+            .hasHealth = true,
+            .hasInventory = true,
+            .hasExtractor = true,
+            .hasPowerConsumer = true,
+            .powerConsumptionRate = 1
+        },
+        {
+            .type = BuildingType::FURNACE,
+            .defaultSize = {2, 2},
+            .baseHealth = 300,
+            .maxTier = 1,
+            .hasHealth = true,
+            .hasInventory = true,
+            .hasProduction = true,
+            .hasPowerConsumer = true,
+            .conveyorInputCapacity = {ItemType::IRON_ORE, 8},
+            .defaultRecipeId = SMELT_IRON_RECIPE_ID,
+            .powerConsumptionRate = 2
+        },
         { BuildingType::CONVEYOR_BELT, {1, 1}, 50,   1,    true,   false, false, false, false,   false,   true,  false },
         { BuildingType::SPLITTER,      {1, 1}, 100,  1,    true,   false, false, false, false,   false,   false, true  },
         { BuildingType::MERGER,        {1, 1}, 100,  1,    true,   false, false, false, false,   false,   false, true  },
-        { BuildingType::COAL_GENERATOR,{3, 3}, 400,  1,    true,   true,  false, false, true,    false,   false, false },
+        {
+            .type = BuildingType::COAL_GENERATOR,
+            .defaultSize = {3, 3},
+            .baseHealth = 400,
+            .maxTier = 1,
+            .hasHealth = true,
+            .hasInventory = true,
+            .hasPowerProducer = true,
+            .conveyorInputCapacity = {ItemType::COAL, 8},
+            .powerGenerationRate = 4
+        },
         {
             .type = BuildingType::STORAGE,
             .defaultSize = {1, 1},
@@ -204,6 +238,7 @@ namespace Data::WorldData {
     struct PowerProducerComponent {
         BuildingId buildingId = -1;
         int generationRate = 0;
+        int fuelTicksRemaining = 0;
         bool isActive = false;
     };
 

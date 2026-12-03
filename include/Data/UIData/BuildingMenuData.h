@@ -26,14 +26,15 @@ namespace Data::UIData {
         float offsetX;
 
         constexpr Rectangle GetBounds(Rectangle panel) const {
-            return {panel.x + offsetX, panel.y + 10.0f, 80.0f, 30.0f};
+            return {panel.x + offsetX, panel.y + 10.0f, 76.0f, 30.0f};
         }
     };
 
     inline constexpr BuildingMenuTab BuildingMenuTabs[] = {
         {BuildingCategory::EXTRACTION, "Mining", 20.0f},
-        {BuildingCategory::LOGISTICS, "Logistics", 108.0f},
-        {BuildingCategory::PRODUCTION, "Production", 196.0f}
+        {BuildingCategory::LOGISTICS, "Logistics", 102.0f},
+        {BuildingCategory::PRODUCTION, "Production", 184.0f},
+        {BuildingCategory::POWER, "Power", 266.0f}
     };
 
     struct BuildingMenuItem {
