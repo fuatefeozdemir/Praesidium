@@ -4,6 +4,7 @@
 
 #include "../../Data/CoreData/GameContext.h"
 #include "../../Interface/UI/CharacterSetupRenderer.h"
+#include "raylib.h"
 
 namespace Engine::Core {
 
@@ -25,13 +26,16 @@ namespace Engine::Core {
 
     class CharacterSetupState : public IGameState {
     public:
+        void Initialize();
         void Reset();
         void Update(Data::CoreData::GameContext* context) override;
         void Draw(Data::CoreData::GameContext* context) override;
+        void Close();
 
     private:
         Interface::UI::CharacterSetupRenderer::Form form;
         std::optional<float> launchElapsed;
+        Sound releaseSound{};
     };
 
     // Active simulation state

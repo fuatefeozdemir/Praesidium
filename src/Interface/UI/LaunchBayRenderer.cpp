@@ -1,4 +1,5 @@
 #include "../../../include/Interface/UI/LaunchBayRenderer.h"
+#include "../../../include/Data/UIData/LaunchTiming.h"
 #include "../../../include/Interface/World/PlayerRenderer.h"
 
 #include <algorithm>
@@ -9,6 +10,7 @@ namespace {
 
     using Data::EntityData::BodyColor;
     namespace Body = Interface::World::PlayerRenderer;
+    namespace LaunchTiming = Data::UIData::LaunchTiming;
 
     constexpr Color SPACE{12, 19, 24, 255};
     constexpr Color STEEL{37, 47, 50, 255};
@@ -20,6 +22,14 @@ namespace {
     float Ease(float value) {
         const float t = std::clamp(value, 0.0f, 1.0f);
         return t * t * (3 - 2 * t);
+    }
+
+    Vector2 ReleaseShake(float progress) {
+        constexpr float shakeDuration = 0.22f;
+        const float elapsed = (progress - LaunchTiming::RELEASE_PROGRESS) * LaunchTiming::DURATION_SECONDS;
+        const float phase = std::clamp(elapsed / shakeDuration, 0.0f, 1.0f);
+        const float falloff = (1 - phase) * (1 - phase);
+        return {3.4f * falloff * std::sin(phase * 16), 2.3f * falloff * std::sin(phase * 21)};
     }
 
     Color PlanetPixel(float x, float y) {
@@ -42,8 +52,8 @@ namespace {
     }
 
     void DrawSpace(Rectangle view, Vector2 destination) {
-        DrawRectangleGradientV(static_cast<int>(view.x), static_cast<int>(view.y),
-                               static_cast<int>(view.width), static_cast<int>(view.height),
+        DrawRectangleGradientV(static_cast<int>(view.x) - 4, static_cast<int>(view.y) - 4,
+                               static_cast<int>(view.width) + 8, static_cast<int>(view.height) + 8,
                                {19, 35, 36, 255}, SPACE);
         std::uint32_t seed = 307;
         for (int i = 0; i < 68; ++i) {
@@ -114,7 +124,11 @@ namespace Interface::UI::LaunchBayRenderer {
 
     void Draw(Rectangle viewport, BodyColor color, float progress) {
         const float opening = Ease(progress / 0.23f);
-        const float flight = Ease((progress - 0.16f) / 0.69f);
+        const float sinceRelease = progress - LaunchTiming::RELEASE_PROGRESS;
+        const float flight = Ease(sinceRelease / 0.69f);
+        const Vector2 shake = ReleaseShake(progress);
+        viewport.x += shake.x;
+        viewport.y += shake.y;
         const Vector2 cradle{viewport.x + 139, viewport.y + 237};
         const Vector2 destination{viewport.x + 314, viewport.y + 117};
         DrawSpace(viewport, destination);
@@ -123,7 +137,7 @@ namespace Interface::UI::LaunchBayRenderer {
             cradle.x + (destination.x - cradle.x) * flight,
             cradle.y + (destination.y - cradle.y) * flight + 24 * flight * (1 - flight)
         };
-        const float thrust = Ease((progress - 0.16f) / 0.09f) * (1 - Ease((progress - 0.67f) / 0.19f));
+        const float thrust = Ease(sinceRelease / 0.09f) * (1 - Ease((progress - 0.67f) / 0.19f));
         DrawCapsule(capsule, color, 1 - 0.96f * flight, thrust);
     }
 

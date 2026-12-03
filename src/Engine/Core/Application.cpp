@@ -137,6 +137,7 @@ namespace Engine::Core::Application {
         namespace SetupRenderer = Interface::UI::CharacterSetupRenderer;
 
         Window::Initialize();
+        InitAudioDevice();
         Interface::UI::MainMenuRenderer::Initialize();
         SetupRenderer::Initialize();
 
@@ -144,6 +145,7 @@ namespace Engine::Core::Application {
 
         MainMenuState mainMenu;
         CharacterSetupState characterSetup;
+        characterSetup.Initialize();
         ActiveSimulationState activeSimulation;
         PausedState pausedSimulation;
 
@@ -207,6 +209,10 @@ namespace Engine::Core::Application {
             EndDrawing();
         }
 
+        characterSetup.Close();
+        if (IsAudioDeviceReady()) {
+            CloseAudioDevice();
+        }
         SetupRenderer::Close();
         Interface::UI::MainMenuRenderer::Close();
 

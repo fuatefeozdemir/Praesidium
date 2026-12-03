@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../../../include/Data/UIData/LaunchTiming.h"
 #include "../../../include/Interface/UI/BuildingMenuRenderer.h"
 #include "../../../include/Interface/World/ConveyorRenderer.h"
 #include "../../../include/Interface/UI/MainMenuRenderer.h"
@@ -24,7 +25,7 @@
 
 namespace {
 
-    constexpr float LAUNCH_DURATION = 2.5f;
+    namespace LaunchTiming = Data::UIData::LaunchTiming;
 
     Vector2 ToVector2(const Data::CoreData::Vector2Int& position) {
         return {
@@ -48,6 +49,12 @@ namespace Engine::Core {
         Interface::UI::MainMenuRenderer::Draw();
     }
 
+    void CharacterSetupState::Initialize() {
+        if (IsAudioDeviceReady()) {
+            releaseSound = LoadSound(ASSETS_DIR "sounds/capsule_release.wav");
+        }
+    }
+
     void CharacterSetupState::Reset() {
         form = {};
         launchElapsed.reset();
@@ -58,12 +65,19 @@ namespace Engine::Core {
         using Data::CoreData::AppState;
 
         if (launchElapsed) {
-            *launchElapsed = std::min(*launchElapsed + GetFrameTime(), LAUNCH_DURATION);
-            if (*launchElapsed == LAUNCH_DURATION || SkipLaunchRequested()) {
-                *launchElapsed = LAUNCH_DURATION;
+            const float previousElapsed = *launchElapsed;
+            *launchElapsed = std::min(previousElapsed + GetFrameTime(), LaunchTiming::DURATION_SECONDS);
+            if (*launchElapsed == LaunchTiming::DURATION_SECONDS || SkipLaunchRequested()) {
+                if (IsSoundValid(releaseSound) && IsSoundPlaying(releaseSound)) {
+                    StopSound(releaseSound);
+                }
+                *launchElapsed = LaunchTiming::DURATION_SECONDS;
                 context->player.name = form.name;
                 context->player.bodyColor = form.bodyColor;
                 context->currentState = AppState::ACTIVE_SIMULATION;
+            } else if (previousElapsed < LaunchTiming::RELEASE_SECONDS &&
+                       *launchElapsed >= LaunchTiming::RELEASE_SECONDS && IsSoundValid(releaseSound)) {
+                PlaySound(releaseSound);
             }
             return;
         }
@@ -83,9 +97,15 @@ namespace Engine::Core {
     void CharacterSetupState::Draw(Data::CoreData::GameContext*) {
         namespace Renderer = Interface::UI::CharacterSetupRenderer;
         if (launchElapsed) {
-            Renderer::DrawLaunch(form, *launchElapsed / LAUNCH_DURATION);
+            Renderer::DrawLaunch(form, *launchElapsed / LaunchTiming::DURATION_SECONDS);
         } else {
             Renderer::Draw(form);
+        }
+    }
+
+    void CharacterSetupState::Close() {
+        if (IsSoundValid(releaseSound)) {
+            UnloadSound(releaseSound);
         }
     }
 
