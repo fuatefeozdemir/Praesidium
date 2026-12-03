@@ -6,6 +6,7 @@ namespace Data::CoreData {
     enum class AppState {
         SPLASH_SCREEN,      // Initial loading screen
         MAIN_MENU,          // Main menu
+        CHARACTER_SETUP,    // Prepare the synthetic body before deployment
         SAVE_LOAD_MENU,     // Save and load game menu
         SETTINGS,           // Settings menu
         ACTIVE_SIMULATION,  // Main gameplay

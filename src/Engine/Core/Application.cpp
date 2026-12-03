@@ -4,6 +4,7 @@
 #include "../../../include/Engine/Core/Window.h"
 
 #include "../../../include/Interface/UI/MainMenuRenderer.h"
+#include "../../../include/Interface/UI/CharacterSetupRenderer.h"
 
 #include "../../../include/Systems/BuildingSystem.h"
 #include "../../../include/Systems/CameraSystem.h"
@@ -12,6 +13,7 @@
 #include "../../../include/Systems/PowerSystem.h"
 
 #include "raylib.h"
+#include <utility>
 
 namespace Engine::Core::Application {
 
@@ -95,20 +97,10 @@ namespace Engine::Core::Application {
                 map, BuildingType::STORAGE, {deposit.x, deposit.y - 9}, Direction::NORTH);
         }
 
-        void InitializeEngine() {
-
-            Window::Initialize();
-
-            Systems::CameraSystem::Initialize();
-            Systems::ChunkSystem::Initialize();
-        }
-
-        void InitializeGame(Data::CoreData::GameContext& context) {
-
-            Interface::UI::MainMenuRenderer::Initialize();
-
+        void StartNewGame(Data::CoreData::GameContext& context) {
+            const auto bodyColor = context.player.bodyColor;
             context.player = {
-                "Oyuncu",
+                std::move(context.player.name),
                 {5000, 5000},
                 300,
                 16,
@@ -118,7 +110,10 @@ namespace Engine::Core::Application {
                 20,
                 {}
             };
+            context.player.bodyColor = bodyColor;
+            context.buildingMenu = {};
 
+            Systems::ChunkSystem::Initialize();
             Systems::MapSystem::Initialize(
                 context.worldMap,
                 WORLD_SEED,
@@ -126,18 +121,29 @@ namespace Engine::Core::Application {
                 WORLD_HEIGHT
             );
             SetUpMiningDemo(context);
+            Systems::CameraSystem::Initialize();
+            Systems::CameraSystem::SetTarget({
+                static_cast<float>(context.player.position.x),
+                static_cast<float>(context.player.position.y)
+            });
+            Systems::ChunkSystem::Update(&context);
         }
 
     } // namespace
 
     void Run() {
 
-        InitializeEngine();
+        using Data::CoreData::AppState;
+        namespace SetupRenderer = Interface::UI::CharacterSetupRenderer;
+
+        Window::Initialize();
+        Interface::UI::MainMenuRenderer::Initialize();
+        SetupRenderer::Initialize();
 
         auto* gameContext = new Data::CoreData::GameContext();
-        InitializeGame(*gameContext);
 
         MainMenuState mainMenu;
+        CharacterSetupState characterSetup;
         ActiveSimulationState activeSimulation;
         PausedState pausedSimulation;
 
@@ -152,10 +158,15 @@ namespace Engine::Core::Application {
                 ToggleFullscreen();
             }
 
-            switch (gameContext->currentState) {
+            const auto frameState = gameContext->currentState;
+            switch (frameState) {
 
                 case Data::CoreData::AppState::MAIN_MENU:
                     activeState = &mainMenu;
+                    break;
+
+                case AppState::CHARACTER_SETUP:
+                    activeState = &characterSetup;
                     break;
 
                 case Data::CoreData::AppState::ACTIVE_SIMULATION:
@@ -170,11 +181,25 @@ namespace Engine::Core::Application {
                     break;
             }
 
-            accumulator += GetFrameTime();
-
-            while (accumulator >= FIXED_TIME_STEP) {
+            if (frameState == AppState::ACTIVE_SIMULATION) {
+                accumulator += GetFrameTime();
+                while (accumulator >= FIXED_TIME_STEP && gameContext->currentState == frameState) {
+                    activeState->Update(gameContext);
+                    accumulator -= FIXED_TIME_STEP;
+                }
+            } else {
+                accumulator = 0.0;
                 activeState->Update(gameContext);
-                accumulator -= FIXED_TIME_STEP;
+            }
+
+            if (frameState != AppState::CHARACTER_SETUP &&
+                gameContext->currentState == AppState::CHARACTER_SETUP) {
+                characterSetup.Reset();
+                // Discard text typed while activating the main menu.
+                while (GetCharPressed() != 0) {}
+            } else if (frameState == AppState::CHARACTER_SETUP &&
+                       gameContext->currentState == AppState::ACTIVE_SIMULATION) {
+                StartNewGame(*gameContext);
             }
 
             BeginDrawing();
@@ -182,6 +207,7 @@ namespace Engine::Core::Application {
             EndDrawing();
         }
 
+        SetupRenderer::Close();
         Interface::UI::MainMenuRenderer::Close();
 
         delete gameContext;

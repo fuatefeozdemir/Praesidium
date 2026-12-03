@@ -23,6 +23,17 @@ namespace Data::EntityData {
         BUILDING
     };
 
+    enum class BodyColor {
+        OCHRE,
+        STEEL_BLUE,
+        MOSS,
+        RUST,
+        IVORY,
+        LAVENDER,
+        TEAL,
+        GRAPHITE
+    };
+
     struct Player {
         // Identity
         std::string name;
@@ -45,6 +56,8 @@ namespace Data::EntityData {
         int actionTimer = 0;
         int lastTargetX = -1;
         int lastTargetY = -1;
+
+        BodyColor bodyColor = BodyColor::OCHRE;
     };
 
 } // namespace Data::EntityData

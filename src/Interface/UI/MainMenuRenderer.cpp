@@ -1,4 +1,4 @@
-#include "../../../../include/Interface/UI/MainMenuRenderer.h"
+#include "../../../include/Interface/UI/MainMenuRenderer.h"
 
 #include <algorithm>
 #include <cmath>
@@ -216,11 +216,13 @@ namespace {
         );
     }
 
-    void ActivateSelectedButton(Data::CoreData::AppState& currentState) {
+    void ActivateSelectedButton(Data::CoreData::AppState& currentState, bool hasActiveGame) {
         SetCursorOptimized(MOUSE_CURSOR_DEFAULT);
 
         if (selectedButtonIndex == 0 || selectedButtonIndex == 1) {
-            currentState = Data::CoreData::AppState::ACTIVE_SIMULATION;
+            currentState = selectedButtonIndex == 0 && hasActiveGame
+                ? Data::CoreData::AppState::ACTIVE_SIMULATION
+                : Data::CoreData::AppState::CHARACTER_SETUP;
         } else if (selectedButtonIndex == 5) {
             currentState = Data::CoreData::AppState::EXIT_REQUESTED;
         } else {
@@ -255,7 +257,7 @@ namespace Interface::UI::MainMenuRenderer {
         CalculateTextSizes();
     }
 
-    void Update(Data::CoreData::AppState& currentState) {
+    void Update(Data::CoreData::AppState& currentState, bool hasActiveGame) {
 
         if (!IsWindowFocused()) {
             SetCursorOptimized(MOUSE_CURSOR_DEFAULT);
@@ -331,7 +333,7 @@ namespace Interface::UI::MainMenuRenderer {
         }
 
         if (actionTriggered) {
-            ActivateSelectedButton(currentState);
+            ActivateSelectedButton(currentState, hasActiveGame);
         }
     }
 

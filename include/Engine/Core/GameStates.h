@@ -1,5 +1,9 @@
 #pragma once
+
+#include <optional>
+
 #include "../../Data/CoreData/GameContext.h"
+#include "../../Interface/UI/CharacterSetupRenderer.h"
 
 namespace Engine::Core {
 
@@ -17,6 +21,17 @@ namespace Engine::Core {
     public:
         void Update(Data::CoreData::GameContext* context) override;
         void Draw(Data::CoreData::GameContext* context) override;
+    };
+
+    class CharacterSetupState : public IGameState {
+    public:
+        void Reset();
+        void Update(Data::CoreData::GameContext* context) override;
+        void Draw(Data::CoreData::GameContext* context) override;
+
+    private:
+        Interface::UI::CharacterSetupRenderer::Form form;
+        std::optional<float> launchElapsed;
     };
 
     // Active simulation state

@@ -8,7 +8,7 @@ namespace Interface::UI::MainMenuRenderer {
     void Initialize();
 
     // Processes menu input and state transitions.
-    void Update(Data::CoreData::AppState& currentState);
+    void Update(Data::CoreData::AppState& currentState, bool hasActiveGame);
 
     // Renders the main menu.
     void Draw();

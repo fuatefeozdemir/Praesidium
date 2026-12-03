@@ -109,6 +109,9 @@ namespace Systems::ChunkSystem {
 
     void Initialize() {
 
+        loadedChunksCache.clear();
+        visibleChunksCache.clear();
+
         const int preloadDiameter =
             PRELOAD_DISTANCE * 2 + 1;
 

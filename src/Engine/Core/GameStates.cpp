@@ -1,5 +1,6 @@
 #include "../../../include/Engine/Core/GameStates.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "../../../include/Interface/UI/BuildingMenuRenderer.h"
@@ -23,6 +24,8 @@
 
 namespace {
 
+    constexpr float LAUNCH_DURATION = 2.5f;
+
     Vector2 ToVector2(const Data::CoreData::Vector2Int& position) {
         return {
             static_cast<float>(position.x),
@@ -37,12 +40,53 @@ namespace Engine::Core {
     // Main menu state
 
     void MainMenuState::Update(Data::CoreData::GameContext* context) {
-        Interface::UI::MainMenuRenderer::Update(context->currentState);
+        Interface::UI::MainMenuRenderer::Update(context->currentState, !context->player.name.empty());
     }
 
     void MainMenuState::Draw(Data::CoreData::GameContext* context) {
         ClearBackground(BLACK);
         Interface::UI::MainMenuRenderer::Draw();
+    }
+
+    void CharacterSetupState::Reset() {
+        form = {};
+        launchElapsed.reset();
+    }
+
+    void CharacterSetupState::Update(Data::CoreData::GameContext* context) {
+        using namespace Interface::UI::CharacterSetupRenderer;
+        using Data::CoreData::AppState;
+
+        if (launchElapsed) {
+            *launchElapsed = std::min(*launchElapsed + GetFrameTime(), LAUNCH_DURATION);
+            if (*launchElapsed == LAUNCH_DURATION || SkipLaunchRequested()) {
+                *launchElapsed = LAUNCH_DURATION;
+                context->player.name = form.name;
+                context->player.bodyColor = form.bodyColor;
+                context->currentState = AppState::ACTIVE_SIMULATION;
+            }
+            return;
+        }
+
+        switch (UpdateForm(form)) {
+            case Action::BACK:
+                context->currentState = AppState::MAIN_MENU;
+                break;
+            case Action::DEPLOY:
+                launchElapsed = 0;
+                break;
+            case Action::NONE:
+                break;
+        }
+    }
+
+    void CharacterSetupState::Draw(Data::CoreData::GameContext*) {
+        namespace Renderer = Interface::UI::CharacterSetupRenderer;
+        if (launchElapsed) {
+            Renderer::DrawLaunch(form, *launchElapsed / LAUNCH_DURATION);
+        } else {
+            Renderer::Draw(form);
+        }
     }
 
     // Active simulation state

@@ -12,8 +12,8 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(raylib)
 
 # src ve include klasörlerinin içindeki tüm dosyaları otomatik bulur
-file(GLOB_RECURSE SOURCES "src/*.cpp")
-file(GLOB_RECURSE HEADERS "include/*.h" "include/*.hpp")
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "src/*.cpp")
+file(GLOB_RECURSE HEADERS CONFIGURE_DEPENDS "include/*.h" "include/*.hpp")
 
 add_executable(Praesidium ${SOURCES} ${HEADERS}
         include/Data/WorldData/ItemData.h
